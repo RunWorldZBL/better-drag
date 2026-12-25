@@ -186,7 +186,7 @@ test('merge failures report an error for that revision and allow later schedulin
   assert.equal((await next).status, 'applied')
 })
 
-test('releasing one control flushes only its latest preview while the others keep their timers', async (t) => {
+test('flushing one key can delay a second key through the shared start interval', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 })
   const seen: number[] = []
   const queue = createPreviewQueue<number, number>(
@@ -194,7 +194,7 @@ test('releasing one control flushes only its latest preview while the others kee
       seen.push(value)
       return value
     },
-    { debounce: 80, throttle: 140 },
+    { debounce: 80, throttle: 140, concurrency: 2 },
   )
   const slow = queue.schedule(1, 'background')
   const old = queue.schedule(2, 'foreground')
@@ -206,7 +206,9 @@ test('releasing one control flushes only its latest preview while the others kee
   assert.equal(queue.pending, 1)
   await queue.whenIdle('foreground')
   await queue.flush('not-scheduled')
-  t.mock.timers.tick(139)
+  t.mock.timers.tick(80)
+  assert.deepEqual(seen, [3])
+  t.mock.timers.tick(59)
   assert.deepEqual(seen, [3])
   t.mock.timers.tick(1)
   assert.equal((await slow).status, 'applied')

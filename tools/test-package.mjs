@@ -20,15 +20,9 @@ try {
     join(temp, 'package.json'),
     JSON.stringify({ name: 'example', private: true, type: 'module' }),
   )
-  run('npm', [
-    'install',
-    '--ignore-scripts',
-    '--no-fund',
-    '--no-audit',
-    '--legacy-peer-deps',
-    '--offline',
-    tgz,
-  ])
+  run('npm', ['install', '--ignore-scripts', '--no-fund', '--no-audit', '--offline', tgz])
+  const installed = JSON.parse(readFileSync(join(temp, 'node_modules/.package-lock.json'), 'utf8'))
+  assert.deepEqual(Object.keys(installed.packages), ['node_modules/better-drag'])
   const dir = join(temp, 'node_modules/better-drag')
   const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
   assert.equal(pkg.version, info.version)

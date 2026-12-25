@@ -6,6 +6,12 @@
 - `node tools/soak.mjs` 连续运行至少 7200 秒。每 30 秒执行一次，共 240 轮，每 10 轮采样。请保持设备唤醒和相关源码稳定。运行中会刷新 `.artifacts/soak.partial.json`，成功结束后写入 `reports/soak.json` 并删除临时报告。中断后重新开始，不拼接多轮数据。
 - `node --test tests/performance/soak.test.mjs` 运行短测并验证输出。加上 `CHECK_SOAK_REPORT=1` 还会检查已生成的完整报告。
 
+已收录[完整样本](../../reports/soak.json)和[数值解释](../../docs/performance.md#两小时驻留)。存在报告时，常规测试会同时核对原始数据、统计结果和负载摘要。仅检查已有长测可运行以下命令。
+
+```sh
+CHECK_SOAK_REPORT=1 node --test --test-name-pattern="full evidence" tests/performance/soak.test.mjs
+```
+
 ## 基线与负载
 
 两页使用相同代码、视口、DOM 布局和浏览器自动化鼠标输入。对照页只创建、移除元素。测试页长期保留一个 Web 拖动控制器，每轮在 x 与自由移动模式之间切换，并交替为临时元素绑定 Web 拖动或多点手势。两页各拖动长期元素与临时元素一次。检查可信指针输入、80 像素位移与释放状态。每四轮分别覆盖两种绑定的正常释放后销毁和拖动中销毁。自动化输入不代表真人操作或触屏硬件。
