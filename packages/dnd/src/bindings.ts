@@ -26,22 +26,21 @@ function attach(entry: Entry): Binding<SortableOptions> {
     const item = children.find((row) => path.includes(row))
     if (!item) return
     const { handle, touchHandle } = entry.opts
-    if (touchHandle && 'pointerType' in event && event.pointerType === 'touch') {
-      // Resolve selectors (including :scope) relative to the same item as touch-action.
-      if (![...targets(item, touchHandle)].some((node) => path.includes(node))) return
-    } else {
-      const handles = path
+    const selector =
+      'pointerType' in event && event.pointerType === 'touch' ? touchHandle || handle : handle
+    if (selector) {
+      // Keep :scope relative to the same row that owns focus and touch-action.
+      if (![...targets(item, selector)].some((node) => path.includes(node))) return
+    } else if (
+      path
         .slice(0, path.indexOf(item) + 1)
-        .filter((node): node is HTMLElement => 'matches' in node)
-      if (
-        handle
-          ? !handles.some((node) => node.matches(handle))
-          : handles.some((node) =>
-              node.matches('input, select, textarea, [contenteditable=true], a[href]'),
-            )
-      )
-        return
-    }
+        .some(
+          (node) =>
+            'matches' in node &&
+            (node as Element).matches('input, select, textarea, [contenteditable=true], a[href]'),
+        )
+    )
+      return
     const session = new Session(entry, item, event, scope, children)
     scope.active = session
     session.listen()

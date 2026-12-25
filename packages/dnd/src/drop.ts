@@ -1,4 +1,5 @@
 import { type Entry, rows } from './entry.ts'
+import { cleanCopy } from './handles.ts'
 import { treeDepth, treeRange } from './model.ts'
 import type { DragInfo, DropInfo } from './types.ts'
 import { duplicate } from './view.ts'
@@ -95,6 +96,12 @@ export function commit(source: Entry, p: Proposal, original: Structure) {
     if (new Set(moving).size !== moving.length || moving.some((item) => item.parentNode))
       throw new TypeError('Copy must return a detached new node')
     if (!valid(source, original) || !valid(zone, p.structure)) return false
+    if (source.opts.clone) {
+      drop.items.forEach((original, i) => {
+        const copy = moving[i]
+        if (copy) cleanCopy(original, copy, true)
+      })
+    }
   }
   const selected = new Set(moving)
   const before = p.structure.rows.slice(drop.index).find((item) => !selected.has(item)) ?? null

@@ -101,8 +101,52 @@ export async function touchHandles({ page, setup, touch, order, trace, key, down
     ['', null],
   ])
 
+  // Attribute changes can move the grip without replacing any child.
+  await setup(column, options)
+  await page.evaluate(() => {
+    const row = document.querySelector('#a>div')
+    row.querySelector('span').removeAttribute('class')
+    row.querySelector('i').classList.add('grip')
+  })
+  assert.deepEqual(await state('#a>div:first-child :is(span, i)'), [
+    ['', null],
+    ['none', null],
+  ])
+  await page.evaluate(() => {
+    const row = document.querySelector('#a>div')
+    row.dataset.locked = 'true'
+  })
+  assert.deepEqual(await state('#a>div:first-child, #a>div:first-child i'), [
+    ['', null],
+    ['', null],
+  ])
+
+  // A shared selector with :scope is resolved against the item for all inputs.
+  await setup(column, { handle: ':scope > .grip', touchHandle: null, autoScroll: false })
+  await page.locator('.grip').first().focus()
+  await key('Space')
+  await key('ArrowDown')
+  await key('Enter')
+  assert.equal(await order(), 'BACDEF')
+  await swipe(200, 40, 135)
+  assert.equal(await order(), 'ACBDEF')
+  await down(200, 40)
+  await move(200, 135)
+  await up()
+  assert.equal(await order(), 'CBADEF')
+
+  // Touch-only handles do not override text selection on a separate mouse target.
+  await setup(
+    '<section id="a"><div><span class="desk"></span><span class="grip" style="user-select:text">Title</span></div></section>',
+    {
+      handle: '.desk',
+      touchHandle: '.grip',
+    },
+  )
+  assert.equal(await page.locator('.grip').evaluate((el) => el.style.userSelect), 'text')
+
   // Receiving lists can use a different desktop handle and touch axis.
-  for (const copy of [false, true]) {
+  for (const copy of [false, true, 'custom']) {
     await setup(`<article id="a"><div style="user-select:text!important;touch-action:manipulation">
       <span class="desk">Task</span>
       <span class="grip" tabindex="-1" style="user-select:all;touch-action:pan-x!important"></span>
@@ -121,7 +165,19 @@ export async function touchHandles({ page, setup, touch, order, trace, key, down
     await page.evaluate((copy) => {
       const { sortable } = window.dnd
       const options = { group: 'tasks', touchHandle: '.grip' }
-      const source = sortable(document.querySelector('#a'), { ...options, copy })
+      const source = sortable(document.querySelector('#a'), {
+        ...options,
+        copy: Boolean(copy),
+        ...(copy === 'custom'
+          ? {
+              clone: (el) => {
+                const clone = el.cloneNode(true)
+                clone.dataset.key = 'new'
+                return clone
+              },
+            }
+          : {}),
+      })
       const target = sortable(document.querySelector('#b'), {
         ...options,
         handle: '.desk',

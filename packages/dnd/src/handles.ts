@@ -20,12 +20,23 @@ type Owner = { role: Role; release: () => void; restore: (el: HTMLElement) => vo
 const owners = new WeakMap<HTMLElement, Owner>()
 
 /** Do not bake the active binding's temporary overrides into copied content. */
-export function cleanCopy(source: HTMLElement, copy: HTMLElement) {
-  owners.get(source)?.restore(copy)
+export function cleanCopy(source: HTMLElement, copy: HTMLElement, custom = false) {
+  function restore(origin: HTMLElement, target: HTMLElement) {
+    const owner = owners.get(origin)
+    if (!owner || origin.localName !== target.localName) return
+    // A custom factory can create unrelated markup. Only remove focus metadata
+    // when the corresponding override was actually copied onto this element.
+    if (
+      !custom ||
+      (owner.role === 'touch' ? target.style.touchAction : target.style.userSelect === 'none')
+    )
+      owner.restore(target)
+  }
+  restore(source, copy)
   const descendants = source.querySelectorAll<HTMLElement>('*')
   copy.querySelectorAll<HTMLElement>('*').forEach((child, index) => {
     const item = descendants[index]
-    if (item) owners.get(item)?.restore(child)
+    if (item) restore(item, child)
   })
 }
 
@@ -51,11 +62,11 @@ export function prepare(entry: Entry) {
       const addTabStop = role !== 'touch' && node.tabIndex < 0 && !node.hasAttribute('tabindex')
       const action = opts.touchAxis === 'x' ? 'pan-y' : opts.touchAxis === 'y' ? 'pan-x' : 'none'
       const restoreTouch = role !== 'default' ? override(node, 'touch-action', action) : undefined
-      const restoreSelect = override(node, 'user-select', 'none')
+      const restoreSelect = role !== 'touch' ? override(node, 'user-select', 'none') : undefined
       if (addTabStop) node.tabIndex = 0
       const restore = (target: HTMLElement) => {
         restoreTouch?.(target)
-        restoreSelect(target)
+        restoreSelect?.(target)
         if (addTabStop && target.getAttribute('tabindex') === '0')
           target.removeAttribute('tabindex')
       }
@@ -70,8 +81,13 @@ export function prepare(entry: Entry) {
     }
   }
   refresh()
-  const observer = new MutationObserver(refresh)
-  observer.observe(el, { childList: true, subtree: Boolean(opts.handle || selector) })
+  const observer = new MutationObserver(() => {
+    refresh()
+    // Do not respond to style or focus attributes written by this refresh.
+    observer.takeRecords()
+  })
+  const dynamic = Boolean(opts.handle || selector || opts.items || opts.canDrag)
+  observer.observe(el, { childList: true, attributes: dynamic, subtree: dynamic })
   return () => {
     observer.disconnect()
     for (const owner of owned.values()) owner.release()

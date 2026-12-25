@@ -45,7 +45,6 @@ export interface PreviewQueue<Input, Output> {
 interface Job<Input, Output> {
   input: Input
   due: number
-  flush?: boolean
   committing?: boolean
   context: PreviewContext
   abort: AbortController
@@ -65,7 +64,13 @@ export function createPreviewQueue<Input, Output>(
   if (!Number.isInteger(concurrency) || concurrency < 1)
     throw new RangeError('concurrency must be a positive integer')
   const running = new Set<Task>()
-  const waiting: Task[] = []
+  // Each key owns at most one pending revision. Both collections keep insertion order.
+  const waiting = new Map<string, Task>()
+  const expedited = new Set<string>()
+  function dequeue(key: string) {
+    expedited.delete(key)
+    waiting.delete(key)
+  }
   const debounce = options.debounce ?? 0
   const throttle = options.throttle ?? 0
   for (const ms of [debounce, throttle])
@@ -74,20 +79,33 @@ export function createPreviewQueue<Input, Output>(
   let timer: ReturnType<typeof setTimeout> | undefined
   let last = -Infinity
   let preparing = 0
-  const idle = new Map<() => void, string | undefined>()
+  const idle = new Map<string | undefined, (() => void)[]>()
+  const changed = new Set<string>()
   function busy(key?: string) {
-    if (key === undefined) return running.size > 0 || waiting.length > 0
-    for (const task of running) if (task.context.key === key) return true
-    return waiting.some((task) => task.context.key === key)
+    if (key === undefined) return running.size > 0 || waiting.size > 0
+    if (waiting.has(key)) return true
+    for (const job of running) if (job.context.key === key) return true
+    return false
   }
   function whenIdle(key?: string): Promise<void> {
     if (!busy(key)) return Promise.resolve()
-    return new Promise((resolve) => idle.set(resolve, key))
+    return new Promise((resolve) => {
+      const group = idle.get(key)
+      if (group) group.push(resolve)
+      else idle.set(key, [resolve])
+    })
+  }
+  function notify(key?: string) {
+    const group = idle.get(key)
+    if (!group || busy(key)) return
+    idle.delete(key)
+    for (const resolve of group) resolve()
   }
   function retire(job: Task, status: 'superseded' | 'cancelled') {
     if (job.obsolete || job.committing) return
     job.obsolete = status
     const { key, revision } = job.context
+    changed.add(key)
     job.resolve({ key, revision, status })
     job.abort.abort()
   }
@@ -105,6 +123,7 @@ export function createPreviewQueue<Input, Output>(
       if (!job.obsolete) job.resolve({ key, revision, status: 'failed', error })
     } finally {
       running.delete(job)
+      changed.add(key)
       pump()
     }
   }
@@ -112,16 +131,18 @@ export function createPreviewQueue<Input, Output>(
     if (preparing) return
     if (timer !== undefined) clearTimeout(timer)
     timer = undefined
-    while (running.size < concurrency && waiting.length) {
-      const first = waiting[0]
-      if (!first) break
-      const delay = Math.max(first.due, last + throttle) - Date.now()
-      if (!first.flush && delay > 0) {
+    while (running.size < concurrency && waiting.size) {
+      const urgent = expedited.values().next().value
+      const key = urgent ?? waiting.keys().next().value
+      if (key === undefined) break
+      const next = waiting.get(key)
+      if (!next) break
+      const delay = Math.max(next.due, last + throttle) - Date.now()
+      if (urgent === undefined && delay > 0) {
         timer = setTimeout(pump, delay)
         break
       }
-      const next = waiting.shift()
-      if (!next || next.obsolete) continue
+      dequeue(key)
       last = Date.now()
       running.add(next)
       // The worker can throw before its first await or synchronously schedule another job.
@@ -130,23 +151,21 @@ export function createPreviewQueue<Input, Output>(
       void run(next)
       preparing--
     }
-    for (const [done, key] of idle) {
-      if (busy(key)) continue
-      idle.delete(done)
-      done()
-    }
+    // Re-entrant merges and abort handlers are finished. Check only affected keys.
+    for (const key of changed) notify(key)
+    changed.clear()
+    notify()
   }
   function schedule(input: Input, key = 'default'): Promise<PreviewResult<Output>> {
     const abort = new AbortController()
     const context = { key, revision: ++revision, signal: abort.signal }
     if (disposed) return Promise.resolve({ key, revision, status: 'cancelled' })
     return new Promise((resolve) => {
-      const index = waiting.findIndex((job) => job.context.key === key)
-      const previous = waiting[index]
+      const previous = waiting.get(key)
       // Reserve the revision before any merge or abort callback can re-enter the queue.
       const job: Task = { input, context, abort, resolve, due: Date.now() + debounce }
-      if (previous) waiting.splice(index, 1)
-      waiting.push(job)
+      if (previous) dequeue(key)
+      waiting.set(key, job)
       const stale = [...running].filter((other) => other.context.key === key)
       preparing++
       try {
@@ -155,8 +174,8 @@ export function createPreviewQueue<Input, Output>(
         if (!job.obsolete && previous && options.merge)
           job.input = options.merge(previous.input, input)
       } catch (error) {
-        const slot = waiting.indexOf(job)
-        if (slot >= 0) waiting.splice(slot, 1)
+        if (waiting.get(key) === job) dequeue(key)
+        changed.add(key)
         resolve({ key, revision: context.revision, status: 'failed', error })
       } finally {
         preparing--
@@ -166,30 +185,26 @@ export function createPreviewQueue<Input, Output>(
   }
   function flush(key?: string) {
     if (key === undefined) {
-      for (const job of waiting) job.flush = true
-    } else {
-      const index = waiting.findIndex((job) => job.context.key === key)
-      const job = waiting[index]
-      if (job && !job.flush) {
-        // Keep earlier flush requests in order. A different key's debounce cannot block this one.
-        const first = waiting.findIndex((other) => !other.flush)
-        job.flush = true
-        if (first < index) {
-          waiting.splice(index, 1)
-          waiting.splice(first, 0, job)
-        }
-      }
-    }
+      for (const pending of waiting.keys()) expedited.add(pending)
+    } else if (waiting.has(key)) expedited.add(key)
     pump()
     return whenIdle(key)
   }
   function cancel(key?: string) {
-    const matches = (job: Task) => key === undefined || job.context.key === key
-    const doomed = [...waiting, ...running].filter(matches)
-    for (let i = waiting.length - 1; i >= 0; i--) {
-      const entry = waiting[i]
-      if (entry && matches(entry)) waiting.splice(i, 1)
+    const doomed: Task[] = []
+    const collect = (job: Task) => {
+      if (key === undefined || job.context.key === key) doomed.push(job)
     }
+    if (key === undefined) {
+      waiting.forEach(collect)
+      waiting.clear()
+      expedited.clear()
+    } else {
+      const pending = waiting.get(key)
+      if (pending) doomed.push(pending)
+      dequeue(key)
+    }
+    running.forEach(collect)
     for (const job of doomed) retire(job, 'cancelled')
     pump()
   }
@@ -204,7 +219,7 @@ export function createPreviewQueue<Input, Output>(
     cancel,
     destroy,
     get pending() {
-      return waiting.length
+      return waiting.size
     },
     get active() {
       return running.size

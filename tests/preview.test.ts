@@ -333,3 +333,51 @@ test('a burst of synchronous worker errors drains without losing a subsequent va
   assert.equal(results.at(-1)?.status, 'applied')
   assert.equal(queue.pending + queue.active, 0)
 })
+
+test('many keyed waits resolve exactly once across replacements, cancelled releases and a final flush', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 0 })
+  const started: number[] = []
+  const idleKeys: string[] = []
+  const queue = createPreviewQueue<number, number>(
+    (n) => {
+      started.push(n)
+      return n
+    },
+    { debounce: 500, throttle: 400, concurrency: 3 },
+  )
+  const keys = Array.from({ length: 3000 }, (_, n) => (n ? String(n) : ''))
+  const waits = keys.map((key, n) => {
+    void queue.schedule(n, key)
+    return queue.whenIdle(key).then(() => idleKeys.push(key))
+  })
+  const released = queue.flush('2000')
+  void queue.flush('1000')
+  void queue.flush('')
+  void queue.flush('900')
+  void queue.flush('500')
+  void queue.schedule(4000, '900')
+  queue.cancel('500')
+  const all = queue.whenIdle()
+  await Promise.all([...waits, all, released, queue.flush()])
+  assert.deepEqual(started.slice(0, 4), [2000, 1000, 0, 1])
+  assert.deepEqual(started.slice(-2), [2999, 4000])
+  assert.equal(started.length, 2999)
+  assert.equal(new Set(idleKeys).size, 3000)
+  assert.equal(queue.active + queue.pending, 0)
+})
+
+test('keyed waiters settle if a merge callback fails without starting a replacement', async () => {
+  const queue = createPreviewQueue<number, number>((n) => n, {
+    debounce: 1000,
+    merge: () => {
+      throw Error('invalid inputs')
+    },
+  })
+  const first = queue.schedule(1, 'panel')
+  const keyed = queue.whenIdle('panel')
+  const all = queue.whenIdle()
+  const second = queue.schedule(2, 'panel')
+  await Promise.all([keyed, all])
+  assert.equal((await first).status, 'superseded')
+  assert.equal((await second).status, 'failed')
+})
