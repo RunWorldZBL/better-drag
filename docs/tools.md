@@ -1,0 +1,60 @@
+# 观察、回放与异步预览
+
+## 插件与录制
+
+```ts
+import { drag } from 'better-drag'
+import { createDevTools, replay } from 'better-drag/devtools'
+
+export function inspect(tile: HTMLElement) {
+  const tools = createDevTools({ limit: 4000 })
+  const control = drag(tile, { axis: 'x', plugins: [tools.plugin('tile')] })
+  tools.record()
+  return {
+    finish() {
+      const recording = tools.stop()
+      if (recording.truncated) throw new Error('Recording limit reached')
+      const result = replay(recording, { axis: 'x' }, 'tile')
+      return { recording, result, actual: control.position }
+    },
+    dispose() {
+      control.destroy()
+      tools.destroy()
+    },
+  }
+}
+```
+
+在按下之前开始录制，稳定或取消后结束。每个目标用唯一名称。导出的是规范化输入和命令，含坐标、时间、触点与取消信息。`initial` 是开始录制时的位置，`origins` 是 `reset()` 使用的构造坐标。录制内容只在内存中保留。调用方决定是否保存并管理读写权限。只回放可信的应用记录，函数不会写入 JSON，回放要提供相同的初始配置、约束和求解器。回放不会合成 DOM 事件。可用 `applyAction` 把单个命令送入测试会话。
+
+`snapshot()` 返回有界事件、冲突、录制状态和帧率。帧率由宿主在活跃期间用 `frame(time)` 逐帧采样。`latency` 要求输入与观察时钟同源。共享触点也可能来自有意交接。可在官网调试页单独打开第二个控制器对照。
+
+自定义 Web 插件实现 `{ name, priority, install }`。创建时的插件按优先级从高到低安装。同名插件只安装一次。`install(controller)` 可以订阅公开事件并返回释放函数。运行时调用 `controller.use(plugin)` 单独安装和卸载。卸载按逆序执行，某个清理抛错也会尝试释放其余资源。
+
+## 保留最新结果
+
+```ts
+import { createPreviewQueue } from 'better-drag/async'
+
+export function previews(
+  render: (strength: number, signal: AbortSignal) => Promise<ImageBitmap>,
+  paint: (frame: ImageBitmap) => void,
+) {
+  return createPreviewQueue<number, ImageBitmap>(
+    (strength, { signal }) => render(strength, signal),
+    {
+      concurrency: 2,
+      throttle: 32,
+      debounce: 12,
+      apply: (frame) => {
+        try { paint(frame) } finally { frame.close() }
+      },
+      discard: (frame) => frame.close(),
+    },
+  )
+}
+```
+
+同一把手或参数使用同一 `key`。例如启动 `queue.schedule(0.8, 'exposure')`，再次提交会使旧修订失效并发送中止信号。忽略中止的计算结束前仍占一个并发槽，旧结果只进入 `discard`。`merge` 只合并尚未启动的同键输入。`apply` 通过最终修订检查后同步执行，耗时异步处理放在 worker 内。
+
+`flush()` 立即放行等待项并等到空闲。`cancel(key)` 只撤销该键，省略参数撤销全部。`whenIdle()` 等待仍占用的工作真正完成。`destroy()` 永久停止队列。应用负责预览资源、持久化与历史提交，按需检查返回的 `applied`、`cancelled`、`superseded` 或 `failed` 状态。

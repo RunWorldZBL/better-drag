@@ -6,5 +6,10 @@
     "customConditions": ["react-native"],
     "skipLibCheck": true
   },
-  "include": ["probe.tsx"]
+  "include": [
+    "probe.tsx",
+    "../../packages/react-native/src/**/*.ts",
+    "../../packages/react-native/src/**/*.tsx",
+    "../../examples/native/*.tsx"
+  ]
 }

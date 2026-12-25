@@ -1,22 +1,73 @@
+![Better Drag](docs/brand/cover.png)
+
 # Better Drag
 
-面向原生 Web、React 和 React Native 的通用手势库。提供交互行为，视觉由使用方决定。核心零运行时依赖，整体零遥测。
+[English](README.md) · [官网与示例](https://github.com/RunWorldZBL/better-drag-docs) · [项目决定](docs/project/README.md) · [性能与兼容性](docs/performance.md) · [MIT 许可](LICENSE)
 
-当前是开发前置工程。当前没有发布可安装的产品包。 [English](README.md) · [项目记忆与决定](docs/project/README.md) · [架构方案](docs/architecture.md) · [实施计划](docs/project/plan.md) · [配套仓库](https://github.com/RunWorldZBL/better-drag-docs)
+用一次调用让元素可拖动。需要更复杂的手感时，再加入约束、惯性、多指手势与排序。界面结构、绘制和业务数据由你决定。库采用 TypeScript 编写，核心零运行时依赖，所有模块零遥测。
 
-## 本地验证
+## 让按钮自由移动
+
+当前为**私有开发预览版**。从对应版本的官网取安装包，或在本仓运行下方构建命令。把压缩包复制到使用方项目后安装。
 
 ```sh
-./tools/dev doctor
+npm install ./better-drag-1.0.0-dev.0.tgz
+```
+
+```ts
+import { drag } from 'better-drag'
+
+const tile = document.createElement('button')
+tile.textContent = '拖动我'
+document.body.append(tile)
+const control = drag(tile)
+
+// 移除元素前调用 control.destroy()
+```
+
+默认支持横向、纵向、斜向和任意转向，松手即停。聚焦后可以用方向键移动，按住 Shift 加大步长，Escape 取消。轻微移动仍可点击。激活拖动后即使回到原点，也会抑制随后的点击。
+
+```ts
+control.updateOptions({
+  bounds: 'parent',
+  inertia: { friction: 6, maxSpeed: 2400 },
+  snap: { grid: 16, threshold: 8 },
+  bounce: true,
+  onSettled(event) {
+    if (event.commit) console.log(event.position)
+  },
+})
+```
+
+用 `onRelease` 响应松手，用 `onSettled` 收取最终位置。取消事件单独给出原因，恢复策略可改。面板和列表之间可以显式开启连续交接，也可以用 `handoff.mode` 要求用户松开再拖。详见 [Web 与 React 接入](docs/web.md)。
+
+## 入口选择
+
+| 导入路径 | 用途 |
+| --- | --- |
+| `better-drag` | Web 绑定和通用拖动核心 |
+| `better-drag/core` | 会话、速度、几何、物理预设、约束 |
+| `better-drag/web` | 单元素、批量与动态绑定、交接、插件 |
+| `better-drag/react` | `useDrag` 和无样式组件 `Draggable` |
+| `better-drag/react-native` | [iOS 与 Android 接入](docs/native.md)、触点适配、钩子和组件 |
+| `better-drag/gestures` | [手势识别与组合、变换、尺寸和对齐](docs/gestures.md) |
+| `better-drag/dnd` | [列表、网格、树、虚拟列表、投放区和文件](docs/dnd.md) |
+| `better-drag/gestures/model`、`better-drag/dnd/model` | 不带浏览器绑定的算法 |
+| `better-drag/async` | 任务取消、限制并发、仅应用最新预览 |
+| `better-drag/devtools` | 本地观察、录制和回放 |
+| `better-drag/full` | 浏览器全量入口，框架适配单独导入 |
+
+React 与 React Native 是各自适配器的可选同级依赖。普通 Web 项目无需安装它们。包内含 ESM、类型声明和浏览器脚本。可把 `dist/better-drag.min.js` 或 `dist/better-drag.full.min.js` 托管到自己的静态目录或带版本号的 CDN 路径，脚本导出全局 `BetterDrag`。ES 模块脚本使用对应的 `.esm.js` 文件。
+
+## 构建与验证
+
+使用 Node.js 24.21.0、pnpm 10.33.1 和 Chrome。参阅[本地环境](docs/environment.md)与[两仓交付](docs/integration.md)。
+
+```sh
 ./tools/dev install --frozen-lockfile
-./tools/dev check
 ./tools/dev check:all
 ```
 
-需要 Node.js 24.21.0 和 pnpm 10.33.1。最后一步还需要 Chrome，或用 `CHROME_PATH` 指定 Chromium 可执行文件。[环境手册](docs/environment.md) 包含 Windows 和原生平台说明。
+`.artifacts/` 包含开发安装包、各入口体积、提交号和 SHA-256。检查涵盖类型、算法、浏览器输入、手势、拖放、空白项目安装和按需打包。原生工程、多引擎基准和[两小时驻留测试](tests/performance/soak.md)单独运行。触摸模拟及逻辑采样无法代替真机验证。
 
-检查包含格式和静态检查、类型边界、技能完整性、分诊标签、文档相对链接、React Native 类型、浏览器测试页构建。完整检查还会用独立无头浏览器验证鼠标、模拟触摸与键盘输入。验收产品时必须另外验证真实行为。
-
-## 协作
-
-从[本仓工单](https://github.com/RunWorldZBL/better-drag/issues)和[代理工作流](docs/agents/workflow.md)进入。先核对[术语](GLOSSARY.md)与[决策](docs/adr/)，涉及另一个仓时遵循[跨仓约定](docs/integration.md)。本项目采用 [MIT](LICENSE)，第三方技能保留[原始许可](.agents/skills/LICENSE)。
+贡献前请读[词汇表](GLOSSARY.md)、[架构](docs/architecture.md)和[工作流](docs/agents/workflow.md)。在[本仓 Issues](https://github.com/RunWorldZBL/better-drag/issues)跟踪工作。

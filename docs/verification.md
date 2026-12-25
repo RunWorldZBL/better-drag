@@ -1,0 +1,29 @@
+# 私有开发预览验收
+
+2026-12-26 · [产品决定](project/decisions.md) · [两仓约定](integration.md) · [独立评审](review.md)
+
+## 在干净检出中复验
+
+```sh
+./tools/dev install --frozen-lockfile
+./tools/dev check:all
+```
+
+检查需要仓库固定的 Node、pnpm 和 Chrome。第一次安装需要访问依赖源。打包后空白项目从本地压缩包离线安装。`.artifacts/artifact.json` 给出构建对应的提交、工作树标记、压缩包摘要，以及按各入口独立打包后的字节数。`publish.json` 的版本和两个 README 中的安装命令必须一致。
+
+| 范围 | 复验 | 观察结果 |
+| --- | --- | --- |
+| 逻辑与类型 | `./tools/dev typecheck`、`./tools/dev test` | 核心在无 DOM、无 Node 全局类型环境编译。覆盖阈值、轨迹、手势竞争、重入、受控回传、物理、树、虚拟索引、录制及预览过期。 |
+| Web 与 React | `node --test --test-concurrency=1 tools/test-web.mjs tools/test-react.mjs` | Chrome 中验证连续和分段交接、按键、取消、动画、卸载、动态组、插件清理、Strict Mode 与重渲染。 |
+| 多指、几何与投放 | `node tools/test-gestures.mjs`、`node tools/test-dnd.mjs` | 真实浏览器里的鼠标、键盘、模拟触摸和定向合成事件。覆盖独立触点中断、旋转、树和网格、复制、多选、虚拟窗口、文件及异步否决。 |
+| 可安装包 | `./tools/dev build`、`./tools/dev test:package` | 验证 SHA-256、12 个模块入口、两份独立浏览器脚本、NodeNext、框架类型、文档代码与 Tree Shaking。每个入口独立执行[体积预算](../tools/size-budget.mjs)。 |
+| 原生 | [原生操作手册](native.md) | iOS 27 与 Android API 34 专用模拟器运行离线应用，覆盖拖动、复位、双指缩放与旋转。Android 另测先单指再加指。 |
+| 性能 | [环境与指标](performance.md)、[样本](../reports/performance.json) | Chrome、Firefox、WebKit 无头环境。60/120 Hz 为逻辑回放，帧计时来自 Chrome。短期 15,000 次创建销毁与[长期驻留测试](../tests/performance/soak.md)分开测量。 |
+
+体积上限使用独立的 minify + gzip 结果。开发预览基线留出约 15%–30% 的调整空间，小入口按 512 字节向上取档。各包共享代码，体积不能相加。
+
+## 边界
+
+- 触控板通过浏览器 Pointer、Wheel 等事件接入，触控笔保留设备类型和压力。物理设备、真实 120 Hz、触控板与压感笔手感、VoiceOver 和 TalkBack 朗读仍需人工验收。
+- Web 的两段式与连续交接在受控表面之间验证。浏览器和原生滚动容器保留接管权。iOS 的持续单指后加指仍需补实机验证。
+- 模拟器和无头浏览器的通过只适用于各自环境。开发包、基准、模板和本地站点均不表示公共发布或远程 CI 通过。

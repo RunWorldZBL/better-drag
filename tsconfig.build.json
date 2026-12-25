@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": "packages",
+    "outDir": ".artifacts/package",
+    "rewriteRelativeImportExtensions": true,
+    "declaration": true,
+    "types": [],
+    "skipLibCheck": true,
+    "noEmitOnError": true
+  },
+  "include": ["packages/**/*.ts", "packages/**/*.tsx"],
+  "exclude": []
+}

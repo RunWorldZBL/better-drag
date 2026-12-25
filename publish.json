@@ -1,0 +1,28 @@
+{
+  "name": "better-drag",
+  "version": "1.0.0-dev.0",
+  "description": "Headless drag, drop, gestures and motion for the web, React and React Native.",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "repository": { "type": "git", "url": "git+https://github.com/RunWorldZBL/better-drag.git" },
+  "bugs": "https://github.com/RunWorldZBL/better-drag/issues",
+  "keywords": [
+    "drag",
+    "drop",
+    "gesture",
+    "sortable",
+    "touch",
+    "pointer",
+    "react",
+    "react-native",
+    "typescript"
+  ],
+  "peerDependencies": { "react": ">=18.2.0", "react-native": ">=0.76" },
+  "peerDependenciesMeta": { "react": { "optional": true }, "react-native": { "optional": true } },
+  "main": "./entry/src/index.js",
+  "module": "./entry/src/index.js",
+  "types": "./entry/src/index.d.ts",
+  "unpkg": "./dist/better-drag.min.js",
+  "jsdelivr": "./dist/better-drag.min.js"
+}

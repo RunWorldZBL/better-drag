@@ -1,0 +1,344 @@
+import assert from 'node:assert/strict'
+
+export async function regressions({
+  page,
+  rows,
+  board,
+  tree,
+  setup,
+  down,
+  move,
+  up,
+  key,
+  order,
+  trace,
+}) {
+  const failures = []
+  const check = async (name, run) => {
+    try {
+      await run()
+    } catch (e) {
+      failures.push(`${name} ${e.message}`)
+    }
+  }
+  const focus = () => page.locator('#a>div').first().focus()
+  const lift = async () => {
+    await focus()
+    await key('Enter')
+    await key('End')
+  }
+  const clean = async () =>
+    assert.equal(await page.locator('[data-bd-preview], [data-bd-placeholder]').count(), 0)
+  const fresh = async (html) => {
+    await setup(html)
+    await page.evaluate(() => window.dnd.destroy())
+  }
+  for (const hook of ['count', 'index', 'selected', 'canDrag']) {
+    await check(`throwing ${hook} releases the document`, async () => {
+      await fresh(rows)
+      await page.evaluate((hook) => {
+        const a = document.querySelector('#a')
+        const fail = () => {
+          throw new Error(`fault:${hook}`)
+        }
+        let armed = false
+        const options = {
+          selected: hook === 'selected' ? fail : () => true,
+          canDrag: (row) =>
+            hook === 'canDrag' && armed && row.textContent === 'B' ? fail() : true,
+          onCancel: (e) => window.dnd.log.push(`${e.reason}:${e.error.message}`),
+        }
+        if (hook === 'count' || hook === 'index')
+          options.virtual = {
+            count: hook === 'count' ? fail : 3,
+            index: hook === 'index' ? fail : (row) => Array.from(a.children).indexOf(row),
+            size: 40,
+          }
+        window.dnd.sortable(a, options)
+        armed = true
+        const other = a.cloneNode(true)
+        other.id = 'other'
+        document.body.append(other)
+        window.dnd.sortable(other)
+      }, hook)
+      await focus()
+      await key('Space')
+      await page.locator('#other>div').first().focus()
+      await key('Space')
+      await key('End')
+      await key('Enter')
+      assert.equal(await order('other'), 'BCA')
+      assert.deepEqual(await trace(), [`error:fault:${hook}`])
+      await clean()
+    })
+  }
+  for (const cross of [false, true])
+    await check(`stale tree structure ${cross}`, async () => {
+      await setup(tree + (cross ? '<section id="b"><div>X</div></section>' : ''), {
+        layout: 'tree',
+        pending: true,
+        group: 'tree',
+      })
+      await focus()
+      await key('Enter')
+      if (cross) await key('Control+ArrowRight')
+      await key('End')
+      await key('Enter')
+      await page.evaluate(() => {
+        document.querySelector('#a>div:nth-child(2)').dataset.depth = '0'
+        document.querySelector('#a>div:nth-child(3)').dataset.depth = '1'
+        window.dnd.resolveDrop()
+      })
+      assert.equal(await order(), 'ABCD')
+      if (cross) assert.equal(await order('b'), 'X')
+      assert.deepEqual(await trace(), ['stale'])
+      await clean()
+    })
+  for (const via of ['keyboard', 'pointer'])
+    for (const accepted of ['copy', 'move', 'none']) {
+      await check(`modifier on ${via} release ${accepted}`, async () => {
+        await fresh(board)
+        await page.evaluate((accepted) => {
+          const { sortable, log } = window.dnd
+          sortable(document.querySelector('#a'), {
+            group: 'cards',
+            selected: (item) => item.textContent !== 'B',
+            copy: (e) => e.altKey,
+            onCancel: (e) => log.push(e.reason),
+          })
+          sortable(document.querySelector('#b'), {
+            group: 'cards',
+            accept: (e) => e.copy === (accepted === 'copy'),
+            onDrop: (e) => log.push(e.copy ? 'copy' : 'move'),
+          })
+        }, accepted)
+        if (accepted === 'move') await page.keyboard.down('Alt')
+        if (via === 'keyboard') {
+          await focus()
+          await key('Enter')
+          await key('Control+ArrowRight')
+          await key('End')
+        } else {
+          await down()
+          await move(280, 100)
+        }
+        if (accepted === 'move') await page.keyboard.up('Alt')
+        else await page.keyboard.down('Alt')
+        if (via === 'keyboard') await key('Enter')
+        else await up()
+        await page.keyboard.up('Alt')
+        assert.deepEqual(await trace(), [accepted === 'none' ? 'rejected' : accepted])
+        assert.equal(await order(), accepted === 'move' ? 'B' : 'ABC')
+        assert.equal(await order('b'), accepted === 'none' ? 'D' : 'DAC')
+        await clean()
+      })
+    }
+  await check('recheck multi-selection source guards on final key', async () => {
+    await setup(rows, { multiple: true })
+    await lift()
+    await page
+      .locator('#a>div')
+      .last()
+      .evaluate((el) => el.setAttribute('data-locked', ''))
+    await key('Enter')
+    assert.deepEqual(await trace(), ['rejected'])
+    assert.equal(await order(), 'ABC')
+  })
+
+  for (const hook of ['preview', 'placeholder', 'clone'])
+    await check(`abort inside ${hook}`, async () => {
+      await fresh(rows)
+      await page.evaluate((hook) => {
+        const { log, sortable } = window.dnd
+        const binding = sortable(document.querySelector('#a'), {
+          copy: true,
+          [hook]() {
+            binding.cancel()
+            return document.createElement('div')
+          },
+          onStart: () => log.push('start'),
+          onCancel: (e) => log.push(e.reason),
+          onEnd: () => log.push('end'),
+        })
+      }, hook)
+      await down()
+      await move(60, 135)
+      await up()
+      assert.deepEqual(await trace(), ['start', 'cancel'].slice(hook === 'preview' ? 1 : 0))
+      assert.equal(await page.locator('#a>div').count(), 3)
+      await clean()
+    })
+  await check('custom copy preserves tree descendants', async () => {
+    await fresh(tree)
+    await page.evaluate(() => {
+      window.dnd.sortable(document.querySelector('#a'), {
+        layout: 'tree',
+        copy: (e) => e.altKey,
+        clone: (item) => {
+          const el = document.createElement('div')
+          el.textContent = item.textContent
+          return el
+        },
+      })
+    })
+    await lift()
+    await key('Alt+Enter')
+    assert.equal(await order(), 'ABCDABC')
+    assert.deepEqual(
+      await page.locator('#a>div').evaluateAll((items) => items.map((row) => row.dataset.depth)),
+      ['0', '1', '2', '0', '0', '1', '2'],
+    )
+  })
+  await check('pending tree target changes only level', async () => {
+    await setup(
+      `${rows}<section id="b"><div data-depth="0">D</div><div data-depth="1">E</div></section>`,
+      { layout: 'tree', group: 'tree', pending: true },
+    )
+    await down()
+    await move(260, 125)
+    await up()
+    await page.evaluate(() => {
+      document.querySelector('#b>div:last-child').dataset.depth = '0'
+      window.dnd.resolveDrop()
+    })
+    assert.deepEqual(await trace(), ['stale'])
+    assert.equal(await order(), 'ABC')
+    assert.equal(await order('b'), 'DE')
+  })
+  await check('file drop filter exception or child drop clears the active state', async () => {
+    await fresh('<section id="files"><span></span></section>')
+    const result = await page.evaluate(() => {
+      const { fileDrop, log } = window.dnd
+      const host = document.querySelector('#files')
+      const child = host.firstElementChild
+      const files = new DataTransfer()
+      files.items.add(new File(['abc'], 'a.txt', { type: 'text/plain' }))
+      const fire = (el, type) =>
+        el.dispatchEvent(
+          new DragEvent(type, { dataTransfer: files, cancelable: true, bubbles: true }),
+        )
+      const active = (flag) => log.push(flag ? 'active' : 'inactive')
+      fileDrop(host, {
+        onFiles: () => log.push('parent'),
+        onActive: active,
+        accept() {
+          throw new Error('test-filter-error')
+        },
+      })
+      window.addEventListener(
+        'error',
+        (e) => {
+          if (e.message.includes('test-filter-error')) e.preventDefault()
+        },
+        { once: true },
+      )
+      fire(host, 'dragover')
+      fire(host, 'drop')
+      const first = [...log]
+      fileDrop(child, { onFiles: () => log.push('child') })
+      fire(host, 'dragover')
+      fire(child, 'drop')
+      return [first, log]
+    })
+    assert.deepEqual(result, [
+      ['active', 'inactive'],
+      ['active', 'inactive', 'active', 'child', 'inactive'],
+    ])
+  })
+  await check('virtual indices stay unique and within the current source count', async () => {
+    await fresh(board)
+    await page.evaluate(() => {
+      const { sortable, log } = window.dnd
+      const a = document.querySelector('#a')
+      a.dataset.count = '4'
+      const source = sortable(a, {
+        group: 'virtual',
+        selected: () => true,
+        virtual: { count: () => Number(a.dataset.count), index: () => 0, size: 40 },
+        onCancel: ({ reason }) => log.push(reason),
+      })
+      sortable(document.querySelector('#b'), { group: 'virtual', onDrop: () => log.push('drop') })
+      window.fix = () =>
+        source.update({
+          virtual: {
+            count: () => Number(a.dataset.count),
+            index: (item) => Array.from(a.children).indexOf(item),
+            size: 40,
+          },
+        })
+    })
+    await focus()
+    await key('Enter')
+    await key('Control+ArrowRight')
+    await key('End')
+    await key('Enter')
+    assert.deepEqual(await trace(), [])
+    await page.evaluate(() => window.fix())
+    await focus()
+    await key('Enter')
+    await key('Control+ArrowRight')
+    await key('End')
+    await page.locator('#a').evaluate((a) => (a.dataset.count = '1'))
+    await key('Enter')
+    assert.deepEqual(await trace(), ['stale'])
+  })
+  await check('release-only keyboard acceptance tracks the pending target', async () => {
+    await fresh(board)
+    await page.evaluate(() => {
+      const { sortable, log } = window.dnd
+      sortable(document.querySelector('#a'), {
+        group: 'copy',
+        copy: (e) => e.altKey,
+        onCancel: (e) => log.push(e.reason),
+      })
+      const target = sortable(document.querySelector('#b'), {
+        group: 'copy',
+        accept: (e) => e.copy,
+        onDrop: () => new Promise(() => {}),
+      })
+      window.disableTarget = target.disable
+    })
+    await focus()
+    await key('Enter')
+    await key('Control+ArrowRight')
+    await key('Alt+Enter')
+    await page.evaluate(() => window.disableTarget())
+    assert.deepEqual(await trace(), ['disabled'])
+    await clean()
+  })
+  await check('malformed or partial source trees cannot export an incomplete branch', async () => {
+    for (const validDepths of [false, true]) {
+      await fresh(board)
+      await page.evaluate((validDepths) => {
+        const { sortable, log } = window.dnd
+        const a = document.querySelector('#a')
+        a.children[1].dataset.depth = validDepths ? '1' : '3'
+        sortable(a, {
+          layout: 'tree',
+          group: 'tree',
+          ...(validDepths
+            ? {
+                virtual: {
+                  count: 8,
+                  index: (item) => Array.from(a.children).indexOf(item),
+                  size: 40,
+                },
+              }
+            : {}),
+        })
+        sortable(document.querySelector('#b'), {
+          group: 'tree',
+          layout: 'tree',
+          onDrop: () => log.push('drop'),
+        })
+      }, validDepths)
+      await focus()
+      await key('Enter')
+      await key('Control+ArrowRight')
+      await key('Enter')
+      assert.deepEqual(await trace(), [])
+      assert.equal(await order(), 'ABC')
+    }
+  })
+  assert.deepEqual(failures, [])
+}

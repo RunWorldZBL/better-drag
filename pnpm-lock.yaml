@@ -32,6 +32,9 @@ importers:
       react-native:
         specifier: 0.89.1
         version: 0.89.1(@babel/core@7.29.21)(@types/react@19.3.4)(react@19.3.1)
+      rolldown:
+        specifier: 1.6.0
+        version: 1.6.0
       typescript:
         specifier: 6.0.3
         version: 6.0.3

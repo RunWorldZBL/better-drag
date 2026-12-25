@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { chromium } from 'playwright-core'
+import { build } from 'rolldown'
+import { npmEnv } from './npm-env.mjs'
+
+const info = JSON.parse(readFileSync('.artifacts/artifact.json', 'utf8'))
+const tgz = resolve('.artifacts', info.filename)
+assert.equal(info.sha256, createHash('sha256').update(readFileSync(tgz)).digest('hex'))
+assert.equal(info.packageBytes, readFileSync(tgz).length)
+const temp = mkdtempSync(join(tmpdir(), 'bd-consumer-'))
+const run = (program, args) =>
+  execFileSync(program, args, { cwd: temp, stdio: 'inherit', env: npmEnv })
+try {
+  writeFileSync(
+    join(temp, 'package.json'),
+    JSON.stringify({ name: 'example', private: true, type: 'module' }),
+  )
+  run('npm', [
+    'install',
+    '--ignore-scripts',
+    '--no-fund',
+    '--no-audit',
+    '--legacy-peer-deps',
+    '--offline',
+    tgz,
+  ])
+  const dir = join(temp, 'node_modules/better-drag')
+  const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
+  assert.equal(pkg.version, info.version)
+  assert.deepEqual(Object.keys(pkg.dependencies ?? {}), [])
+  assert.equal(pkg.sideEffects, false)
+  const consumer = `import { drag, createDragSession, type WebDragOptions } from 'better-drag'
+import { createGestures } from 'better-drag/gestures/model'
+import { transfer } from 'better-drag/dnd/model'
+import { sortable, gestures, createDevTools, createPreviewQueue } from 'better-drag/full'
+import { createDragSession as create } from 'better-drag/core'
+const options: WebDragOptions = { axis: 'free', bounds:'parent' }
+const session=createDragSession({inertia:true})
+session.down({x:0,y:0,time:0})
+session.move({x:73,y:42,time:30})
+if(session.position.x!==73||session.position.y!==42||create!==createDragSession)throw Error('session failed')
+for(const fn of [drag,createGestures,transfer,sortable,gestures,createDevTools,createPreviewQueue])if(typeof fn!=='function')throw Error('missing export')
+if(typeof document!=='undefined')drag('.box', options)
+`
+  writeFileSync(join(temp, 'usage.ts'), consumer)
+  run('node', ['usage.ts'])
+  const tsc = resolve('node_modules/typescript/bin/tsc')
+  const typecheck = (...paths) =>
+    run('node', [
+      tsc,
+      '--ignoreConfig',
+      '--noEmit',
+      '--strict',
+      '--exactOptionalPropertyTypes',
+      '--target',
+      'ES2022',
+      '--module',
+      'NodeNext',
+      '--moduleResolution',
+      'NodeNext',
+      ...paths,
+    ])
+  const docs = ['README.md', 'README.zh-CN.md', 'docs/web.md', 'docs/tools.md']
+  const snippets = []
+  for (const path of docs) {
+    const input = readFileSync(path, 'utf8')
+    const blocks = Array.from(input.matchAll(/^`{3}(tsx?)\n([\s\S]*?)^`{3}/gm))
+    if (path.startsWith('README')) {
+      assert.ok(!readFileSync(join(dir, path), 'utf8').includes('](docs/'))
+      blocks[0][2] += `\n${blocks[1][2]}`
+      blocks.splice(1, 1)
+    }
+    for (const [_, language, body] of blocks) {
+      const file = `example-${snippets.length}.${language}`
+      writeFileSync(join(temp, file), body)
+      snippets.push(file)
+    }
+  }
+  assert.ok(snippets.length >= 7)
+  typecheck('usage.ts')
+  writeFileSync(join(temp, 'minimal.ts'), "import { drag } from 'better-drag'; drag('#box')")
+  const output = await build({
+    input: join(temp, 'minimal.ts'),
+    write: false,
+    output: { format: 'esm', minify: true },
+  })
+  const text = output.output[0].code
+  assert.doesNotMatch(
+    text,
+    /createPreviewQueue|onGesture|aria-grabbed|application\/json|devtools\/|react-dom/,
+  )
+  assert.ok(text.length < 45000)
+  for (const dep of ['@types', 'react', 'react-dom', 'react-native']) {
+    symlinkSync(resolve('node_modules', dep), join(temp, 'node_modules', dep), 'dir')
+  }
+  writeFileSync(
+    join(temp, 'react.mts'),
+    `import { Draggable, useDrag } from 'better-drag/react'
+import { createElement } from 'react'
+export function Card(){ const binding=useDrag<HTMLButtonElement>({axis:'x'});return createElement('button',{ref:binding.ref})}
+export const node=createElement(Draggable,{options:{bounds:'parent'}})`,
+  )
+  typecheck('react.mts', '--jsx', 'react-jsx', ...snippets)
+  assert.ok(pkg.exports['./react-native'])
+  writeFileSync(
+    join(temp, 'native.mts'),
+    `import { createNativeDrag, NativeDragView, useNativeDrag, useNativeGestures, NativeGestureView } from 'better-drag/react-native'
+export const api = [createNativeDrag, NativeDragView, useNativeDrag, useNativeGestures, NativeGestureView]`,
+  )
+  typecheck('--skipLibCheck', '--lib', 'es2022', 'native.mts')
+  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  try {
+    for (const bundle of ['better-drag', 'better-drag.full']) {
+      const page = await browser.newPage()
+      await page.setContent('<button id="drag">Drag</button>')
+      await page.addScriptTag({ path: join(dir, 'dist', `${bundle}.min.js`) })
+      const full = await page.evaluate(() => {
+        window.group = window.BetterDrag.drag('#drag')
+        return Boolean(window.BetterDrag.sortable)
+      })
+      assert.equal(full, bundle.endsWith('.full'))
+      await page.mouse.move(16, 16)
+      await page.mouse.down()
+      await page.mouse.move(92, 85)
+      await page.mouse.up()
+      assert.deepEqual(await page.evaluate(() => group.at(0).position), { x: 76, y: 69 })
+      await page.close()
+    }
+  } finally {
+    await browser.close()
+  }
+  console.log(
+    'Offline npm consumer, browser scripts, entry points, NodeNext types and tree shaking passed.',
+  )
+} finally {
+  rmSync(temp, { recursive: true, force: true })
+}

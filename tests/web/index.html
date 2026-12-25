@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Better Drag browser tests</title></head>
+<body>
+<style>
+body{margin:0}
+#outer {padding:20px;width:300px;height:200px}
+#box {width:80px;height:80px;display:block;transform:rotate(0deg);padding:0;border:0}
+</style>
+<div id="outer"><button id="box" type="button">Pick up</button></div>
+<script type="module">
+import * as lib from '/packages/web/src/index.ts'
+
+Object.assign(window,{lib, trace:[], clicks:0, box:document.querySelector('#box'), outer:document.querySelector('#outer')})
+box.addEventListener('click',()=>clicks++)
+</script></body></html>
