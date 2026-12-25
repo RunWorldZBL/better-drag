@@ -11,7 +11,7 @@ Move any element with a pointer or keyboard. Add constraints, momentum, multi-to
 This is a **private development preview**. Download the package from the matching documentation version or build it from this checkout. In a consuming app, install the archive from its local path.
 
 ```sh
-npm install ./better-drag-1.0.0-dev.0.tgz
+npm install ./better-drag-1.0.0-dev.1.tgz
 ```
 
 ```ts
@@ -40,6 +40,20 @@ control.updateOptions({
 ```
 
 Use `onRelease` for the end of direct input and `onSettled` for the final position. A cancellation has its own reason and policy. To coordinate a panel and list, explicitly choose continuous transfer or a fresh press with `handoff.mode`. See [Web and React](docs/web.md).
+
+## Make a long list easy to scroll
+
+```ts
+import { sortable } from 'better-drag/dnd'
+
+export function bindTasks(list: HTMLElement) {
+  return sortable(list, { touchHandle: '.grip' })
+}
+```
+
+Put a `.grip` inside each sortable row. On touch screens, drag the grip to reorder and swipe the row text to scroll. Keyboard and mouse users can still move the row. [Touch options and keyboard controls](docs/dnd.md)
+
+The optional preview queue can flush a single control on release while other controls retain their delays. See the [preview examples](docs/tools.md) and [changes](docs/changes.md).
 
 ## Choose an entry
 

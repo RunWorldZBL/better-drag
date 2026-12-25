@@ -11,7 +11,7 @@
 当前为**私有开发预览版**。从对应版本的官网取安装包，或在本仓运行下方构建命令。把压缩包复制到使用方项目后安装。
 
 ```sh
-npm install ./better-drag-1.0.0-dev.0.tgz
+npm install ./better-drag-1.0.0-dev.1.tgz
 ```
 
 ```ts
@@ -40,6 +40,20 @@ control.updateOptions({
 ```
 
 用 `onRelease` 响应松手，用 `onSettled` 收取最终位置。取消事件单独给出原因，恢复策略可改。面板和列表之间可以显式开启连续交接，也可以用 `handoff.mode` 要求用户松开再拖。详见 [Web 与 React 接入](docs/web.md)。
+
+## 长列表里同时保留滑动和拖动
+
+```ts
+import { sortable } from 'better-drag/dnd'
+
+export function bindTasks(list: HTMLElement) {
+  return sortable(list, { touchHandle: '.grip' })
+}
+```
+
+在每一行放置一个 `.grip`。手指在文字上滑动可以滚动列表，按住把手才会排序。鼠标和键盘仍能操作整行。详见[排序和投放](docs/dnd.md)。
+
+可选的预览队列支持松手时只放行当前控件的任务，其他控件保留自己的等待时间。见[异步示例](docs/tools.md)与[变更记录](docs/changes.md)。
 
 ## 入口选择
 

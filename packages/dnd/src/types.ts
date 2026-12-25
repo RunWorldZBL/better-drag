@@ -80,8 +80,10 @@ export interface DraggableOptions {
   group?: string
   /** Start with input disabled. Defaults to false. */
   disabled?: boolean
-  /** Restrict dragging and touch-action to a selector. Defaults to the whole item. */
+  /** CSS selector for drag activation and keyboard focus. Defaults to the whole item. */
   handle?: string
+  /** CSS selector for touch activation and touch-action only. Defaults to handle when omitted or null. */
+  touchHandle?: string | null
   /** Travel in logical pixels before activation. Mouse 3, touch 6, pen 2. */
   threshold?: number
   /** Require a dominant initial touch axis and keep perpendicular scrolling. Defaults to free dragging. */

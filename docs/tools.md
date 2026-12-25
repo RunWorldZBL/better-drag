@@ -58,3 +58,26 @@ export function previews(
 同一把手或参数使用同一 `key`。例如启动 `queue.schedule(0.8, 'exposure')`，再次提交会使旧修订失效并发送中止信号。忽略中止的计算结束前仍占一个并发槽，旧结果只进入 `discard`。`merge` 只合并尚未启动的同键输入。`apply` 通过最终修订检查后同步执行，耗时异步处理放在 worker 内。
 
 `flush()` 立即放行等待项并等到空闲。`cancel(key)` 只撤销该键，省略参数撤销全部。`whenIdle()` 等待仍占用的工作真正完成。`destroy()` 永久停止队列。应用负责预览资源、持久化与历史提交，按需检查返回的 `applied`、`cancelled`、`superseded` 或 `failed` 状态。
+
+### 松手时只处理一个对象
+
+```ts
+import { createPreviewQueue } from 'better-drag/async'
+
+export async function releaseHue() {
+  const queue = createPreviewQueue<number, string>(
+    value => value.toFixed(1),
+    { debounce: 200, concurrency: 2 },
+  )
+  const exposure = queue.schedule(0.8, 'exposure')
+  const hue = queue.schedule(160, 'hue')
+  await queue.flush('hue')
+  const result = await hue
+  await queue.whenIdle('exposure')
+  return [result, await exposure]
+}
+```
+
+松开色调把手时调用 `flush('hue')`，只跳过该键当前等待项的防抖和节流。并发上限仍然有效。排队的多个放行请求保持请求顺序。后续新输入重新计算等待时间。其他键仍按各自的防抖与全队共享的启动间隔运行。
+
+`whenIdle('hue')` 不提前执行任务。该键没有等待项，并且所有占用槽位的旧任务已经退出时，才会完成等待。它与 `flush('hue')` 均不等待其他键清空。两者的返回值只表示结束，调用者从 `schedule` 的结果判断是否已应用。省略参数作用于整个队列，空字符串可以作为独立的键。

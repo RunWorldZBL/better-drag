@@ -81,7 +81,7 @@ export function mount({
 }
 
 // Install ordinary consumer callbacks in the page, without serializing functions.
-export { fileDrop, sortable }
+export { draggable, dropZone, fileDrop, sortable }
 export function resolveDrop() {
   finish?.()
 }

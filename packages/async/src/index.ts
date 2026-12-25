@@ -31,10 +31,10 @@ export interface PreviewQueue<Input, Output> {
   schedule(input: Input, key?: string): Promise<PreviewResult<Output>>
   /** Abort a single key or all requests. Ignored signals still occupy their slot until completion. */
   cancel(key?: string): void
-  /** Immediately make pending jobs eligible and wait for the queue to drain. */
-  flush(): Promise<void>
-  /** Resolve after all workers, even cancelled ones, finish. */
-  whenIdle(): Promise<void>
+  /** Bypass timers for the current waiting job of one key or for all keys, then wait for that scope to drain. */
+  flush(key?: string): Promise<void>
+  /** Wait for one key or the whole queue, including cancelled workers that have not returned yet. */
+  whenIdle(key?: string): Promise<void>
   /** Stop the queue permanently. Calling schedule afterwards resolves with cancelled. */
   destroy(): void
   /** Occupied worker slots. */
@@ -74,10 +74,15 @@ export function createPreviewQueue<Input, Output>(
   let timer: ReturnType<typeof setTimeout> | undefined
   let last = -Infinity
   let preparing = 0
-  const idle = new Set<() => void>()
-  function whenIdle(): Promise<void> {
-    if (!running.size && !waiting.length) return Promise.resolve()
-    return new Promise((resolve) => idle.add(resolve))
+  const idle = new Map<() => void, string | undefined>()
+  function busy(key?: string) {
+    if (key === undefined) return running.size > 0 || waiting.length > 0
+    for (const task of running) if (task.context.key === key) return true
+    return waiting.some((task) => task.context.key === key)
+  }
+  function whenIdle(key?: string): Promise<void> {
+    if (!busy(key)) return Promise.resolve()
+    return new Promise((resolve) => idle.set(resolve, key))
   }
   function retire(job: Task, status: 'superseded' | 'cancelled') {
     if (job.obsolete || job.committing) return
@@ -113,17 +118,22 @@ export function createPreviewQueue<Input, Output>(
       const delay = Math.max(first.due, last + throttle) - Date.now()
       if (!first.flush && delay > 0) {
         timer = setTimeout(pump, delay)
-        return
+        break
       }
       const next = waiting.shift()
       if (!next || next.obsolete) continue
       last = Date.now()
       running.add(next)
+      // The worker can throw before its first await or synchronously schedule another job.
+      // Let this loop service the next slot instead of recursing from run's finally.
+      preparing++
       void run(next)
+      preparing--
     }
-    if (!running.size && !waiting.length) {
-      for (const done of idle) done()
-      idle.clear()
+    for (const [done, key] of idle) {
+      if (busy(key)) continue
+      idle.delete(done)
+      done()
     }
   }
   function schedule(input: Input, key = 'default'): Promise<PreviewResult<Output>> {
@@ -154,10 +164,24 @@ export function createPreviewQueue<Input, Output>(
       }
     })
   }
-  function flush() {
-    for (const job of waiting) job.flush = true
+  function flush(key?: string) {
+    if (key === undefined) {
+      for (const job of waiting) job.flush = true
+    } else {
+      const index = waiting.findIndex((job) => job.context.key === key)
+      const job = waiting[index]
+      if (job && !job.flush) {
+        // Keep earlier flush requests in order. A different key's debounce cannot block this one.
+        const first = waiting.findIndex((other) => !other.flush)
+        job.flush = true
+        if (first < index) {
+          waiting.splice(index, 1)
+          waiting.splice(first, 0, job)
+        }
+      }
+    }
     pump()
-    return whenIdle()
+    return whenIdle(key)
   }
   function cancel(key?: string) {
     const matches = (job: Task) => key === undefined || job.context.key === key

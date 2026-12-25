@@ -1,5 +1,5 @@
 import { type Entry, rows, type Scope } from './entry.ts'
-import { prepare } from './handles.ts'
+import { prepare, targets } from './handles.ts'
 import { Session } from './session.ts'
 import type { Binding, DraggableOptions, SortableOptions, ZoneOptions } from './types.ts'
 
@@ -25,17 +25,23 @@ function attach(entry: Entry): Binding<SortableOptions> {
     const children = rows(entry)
     const item = children.find((row) => path.includes(row))
     if (!item) return
-    const handles = path
-      .slice(0, path.indexOf(item) + 1)
-      .filter((node): node is HTMLElement => 'matches' in node)
-    if (
-      entry.opts.handle
-        ? !handles.some((node) => node.matches(entry.opts.handle ?? ''))
-        : handles.some((node) =>
-            node.matches('input, select, textarea, [contenteditable=true], a[href]'),
-          )
-    )
-      return
+    const { handle, touchHandle } = entry.opts
+    if (touchHandle && 'pointerType' in event && event.pointerType === 'touch') {
+      // Resolve selectors (including :scope) relative to the same item as touch-action.
+      if (![...targets(item, touchHandle)].some((node) => path.includes(node))) return
+    } else {
+      const handles = path
+        .slice(0, path.indexOf(item) + 1)
+        .filter((node): node is HTMLElement => 'matches' in node)
+      if (
+        handle
+          ? !handles.some((node) => node.matches(handle))
+          : handles.some((node) =>
+              node.matches('input, select, textarea, [contenteditable=true], a[href]'),
+            )
+      )
+        return
+    }
     const session = new Session(entry, item, event, scope, children)
     scope.active = session
     session.listen()

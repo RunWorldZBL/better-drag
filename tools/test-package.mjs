@@ -65,7 +65,14 @@ if(typeof document!=='undefined')drag('.box', options)
       'NodeNext',
       ...paths,
     ])
-  const docs = ['README.md', 'README.zh-CN.md', 'docs/web.md', 'docs/tools.md']
+  const docs = [
+    'README.md',
+    'README.zh-CN.md',
+    'docs/web.md',
+    'docs/tools.md',
+    'docs/dnd.md',
+    'docs/gestures.md',
+  ]
   const snippets = []
   for (const path of docs) {
     const input = readFileSync(path, 'utf8')

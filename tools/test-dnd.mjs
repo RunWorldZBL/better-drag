@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { chromium } from 'playwright-core'
 import { build } from 'vite'
 import { regressions } from '../tests/dnd-browser/regressions.mjs'
+import { touchHandles } from '../tests/dnd-browser/touch-handles.mjs'
 
 // Bundle in memory, with no shared output directory, server or fixed port.
 const result = await build({
@@ -237,23 +238,25 @@ try {
   await touch(55, 135)
   await touch(55, 135, 'touchEnd')
   assert.equal(await order(), 'ABC')
-  await setup(rows)
-  for (const [type, y, buttons] of [
-    ['mousePressed', 40, 1],
-    ['mouseMoved', 60, 1],
-    ['mouseMoved', 130, 1],
-    ['mouseReleased', 130, 0],
-  ]) {
-    await cdp.send('Input.dispatchMouseEvent', {
-      type,
-      x: 60,
-      y,
-      button: 'left',
-      buttons,
-      pointerType: 'pen',
-    })
+  for (const options of [{}, { touchHandle: '.grip' }]) {
+    await setup(rows, options)
+    for (const [type, y, buttons] of [
+      ['mousePressed', 40, 1],
+      ['mouseMoved', 60, 1],
+      ['mouseMoved', 130, 1],
+      ['mouseReleased', 130, 0],
+    ]) {
+      await cdp.send('Input.dispatchMouseEvent', {
+        type,
+        x: 60,
+        y,
+        button: 'left',
+        buttons,
+        pointerType: 'pen',
+      })
+    }
+    assert.equal(await order(), 'BCA')
   }
-  assert.equal(await order(), 'BCA')
 
   await setup(rows, { touchAxis: 'x' })
   await touch(55, 40, 'touchStart')
@@ -312,6 +315,7 @@ try {
   assert.equal(await order(), 'DABC')
   assert.deepEqual(await depths(), ['0', '0', '1', '2'])
 
+  await touchHandles({ page, setup, touch, order, trace, key, down, move, up })
   await regressions({ page, rows, board, tree, setup, down, move, up, key, order, trace })
   assert.deepEqual(errors, [])
   console.log('DND OK', browser.version())

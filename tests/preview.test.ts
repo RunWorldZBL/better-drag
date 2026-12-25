@@ -185,3 +185,151 @@ test('merge failures report an error for that revision and allow later schedulin
   await queue.flush()
   assert.equal((await next).status, 'applied')
 })
+
+test('releasing one control flushes only its latest preview while the others keep their timers', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 })
+  const seen: number[] = []
+  const queue = createPreviewQueue<number, number>(
+    (value) => {
+      seen.push(value)
+      return value
+    },
+    { debounce: 80, throttle: 140 },
+  )
+  const slow = queue.schedule(1, 'background')
+  const old = queue.schedule(2, 'foreground')
+  const fresh = queue.schedule(3, 'foreground')
+  await queue.flush('foreground')
+  assert.deepEqual(seen, [3])
+  assert.equal((await old).status, 'superseded')
+  assert.equal((await fresh).status, 'applied')
+  assert.equal(queue.pending, 1)
+  await queue.whenIdle('foreground')
+  await queue.flush('not-scheduled')
+  t.mock.timers.tick(139)
+  assert.deepEqual(seen, [3])
+  t.mock.timers.tick(1)
+  assert.equal((await slow).status, 'applied')
+  await queue.whenIdle()
+  assert.deepEqual(seen, [3, 1])
+})
+
+test('keyed waits observe real worker exit after cancellation, independently of other active keys', async () => {
+  const finish = new Map<string, () => void>()
+  const discarded: string[] = []
+  const queue = createPreviewQueue<string, string>(
+    (key) => new Promise((resolve) => finish.set(key, () => resolve(key))),
+    {
+      concurrency: 2,
+      discard(value) {
+        discarded.push(value)
+      },
+    },
+  )
+  const frame = queue.schedule('a', '')
+  const tiles = queue.schedule('b', 'tiles')
+  let firstIdle = false
+  let allIdle = false
+  const released = queue.whenIdle('').then(() => {
+    firstIdle = true
+  })
+  const complete = queue.whenIdle().then(() => {
+    allIdle = true
+  })
+  queue.cancel('')
+  assert.equal((await frame).status, 'cancelled')
+  assert.equal(firstIdle, false)
+  assert.equal(queue.active, 2)
+  finish.get('a')?.()
+  await released
+  assert.deepEqual(discarded, ['a'])
+  assert.equal(queue.active, 1)
+  assert.equal(allIdle, false)
+  finish.get('b')?.()
+  await complete
+  assert.equal((await tiles).status, 'applied')
+  assert.equal(queue.active, 0)
+})
+
+test('two targeted releases stay ordered behind a busy slot without starting a third debounced job', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 200 })
+  let release = () => {}
+  const seen: number[] = []
+  const queue = createPreviewQueue<number, number>(
+    (n) => {
+      seen.push(n)
+      return n === 0
+        ? new Promise((resolve) => {
+            release = () => resolve(n)
+          })
+        : n
+    },
+    { debounce: 200, throttle: 50 },
+  )
+  void queue.schedule(0, 'busy')
+  const active = queue.flush('busy')
+  void queue.schedule(1, 'later')
+  void queue.schedule(2, 'second')
+  void queue.schedule(3, 'first')
+  const a = queue.flush('first')
+  const b = queue.flush('second')
+  const repeated = queue.flush('first')
+  assert.deepEqual(seen, [0])
+  assert.equal(queue.active, 1)
+  release()
+  await Promise.all([active, a, b, repeated])
+  assert.deepEqual(seen, [0, 3, 2])
+  const waiting = queue.whenIdle('later')
+  queue.cancel('later')
+  await waiting
+  t.mock.timers.tick(250)
+  assert.deepEqual(seen, [0, 3, 2])
+  assert.equal(queue.pending, 0)
+})
+
+test('a later edit on the flushed key gets its own quiet period before keyed idle', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 500 })
+  let resolveWork = () => {}
+  const queue = createPreviewQueue<number, number>(
+    (n) =>
+      n === 1
+        ? new Promise((resolve) => {
+            resolveWork = () => resolve(1)
+          })
+        : n,
+    { debounce: 100 },
+  )
+  const old = queue.schedule(1, 'panel')
+  let idle = false
+  const done = queue.flush('panel').then(() => {
+    idle = true
+  })
+  const next = queue.schedule(2, 'panel')
+  resolveWork()
+  assert.equal((await old).status, 'superseded')
+  t.mock.timers.tick(99)
+  await Promise.resolve()
+  assert.equal(idle, false)
+  t.mock.timers.tick(1)
+  await done
+  assert.equal((await next).status, 'applied')
+})
+
+test('a burst of synchronous worker errors drains without losing a subsequent valid request', {
+  timeout: 10000,
+}, async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 0 })
+  const queue = createPreviewQueue<number, number>(
+    (value) => {
+      if (value < 3000) throw new Error('unable to render')
+      return value
+    },
+    { debounce: 100 },
+  )
+  const jobs = Array.from({ length: 3001 }, (_, n) => queue.schedule(n, String(n)))
+  await queue.flush()
+  const results = await Promise.all(jobs)
+  assert.equal(results.filter((result) => result.status === 'failed').length, 3000)
+  assert.equal(results.at(-1)?.status, 'applied')
+  assert.equal(queue.pending + queue.active, 0)
+})
