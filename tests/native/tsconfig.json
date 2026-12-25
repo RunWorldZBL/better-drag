@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "types": ["react"],
+    "lib": ["ES2022"],
+    "customConditions": ["react-native"],
+    "skipLibCheck": true
+  },
+  "include": ["probe.tsx"]
+}
