@@ -18,5 +18,6 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
+      - run: corepack enable pnpm
       - run: ./tools/dev install --frozen-lockfile
       - run: ./tools/dev check:all
