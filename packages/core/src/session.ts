@@ -133,7 +133,7 @@ export function createDragSession(options: DragOptions = {}): DragSession {
   }
   function rebase(next: DragInput) {
     syncStretch()
-    locked = undefined
+    if (options.axis !== 'lock') locked = undefined
     cross = 0
     input = anchor = next
     time = next.time
