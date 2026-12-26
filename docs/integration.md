@@ -15,4 +15,4 @@
 
 本地运行 `./tools/dev check:all`，检查工作树和 `git rev-parse HEAD` 后重新执行 `./tools/dev build`。`.artifacts/artifact.json` 记录版本、源提交、工件哈希和每个入口的独立体积。官网同步时须确认 `dirty` 为假，执行对应版本的接口和下载复验。
 
-构建不发布、不打标签、不部署。`docs/ci/verify.yml` 保存供审阅的工作流模板。只有正式启用 GitHub Actions 后才能把检查结果计作远程验证。
+构建不发布、不打标签、不部署。`docs/ci/verify.yml` 保留模板。[PR 工作流](../.github/workflows/verify.yml)运行自动检查。远程结果以对应提交的 Actions 运行记录为准。

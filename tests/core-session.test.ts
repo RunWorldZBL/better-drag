@@ -246,3 +246,18 @@ test('explicit cancellation commits only when chosen, never on reset or animatio
   s.cancel('done')
   assert.deepEqual(commits, [false, false, true])
 })
+
+test('resuming a locked drag keeps its first axis until the next press', () => {
+  const s = createDragSession({ axis: 'lock' })
+  s.down(at(0))
+  s.move(at(10))
+  s.pause()
+  s.move(at(15))
+  s.resume()
+  s.move(at(15, 20))
+  assert.deepEqual(s.position, { x: 10, y: 0 })
+  s.up(at(15, 20))
+  s.down(at(15, 20))
+  s.up(at(15, 40))
+  assert.deepEqual(s.position, { x: 10, y: 20 })
+})

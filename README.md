@@ -2,7 +2,7 @@
 
 # Better Drag
 
-[简体中文](README.zh-CN.md) · [Website and examples](https://github.com/RunWorldZBL/better-drag-docs) · [Design decisions](docs/project/README.md) · [Performance](docs/performance.md) · [MIT](LICENSE)
+[简体中文](README.zh-CN.md) · [Website and examples](https://github.com/RunWorldZBL/better-drag-docs) · [Design decisions](docs/project/README.md) · [Performance](docs/performance.md) · [MIT](LICENSE) · [Acceptance tracker](docs/project/traceability.md)
 
 Move any element with a pointer or keyboard. Add constraints, momentum, multi-touch gestures or sorting when the interaction calls for them. You supply the markup, drawing and application state. Written in TypeScript. The core has **no runtime dependencies**. No telemetry.
 
@@ -11,7 +11,7 @@ Move any element with a pointer or keyboard. Add constraints, momentum, multi-to
 This is a **private development preview**. Download the package from the matching documentation version or build it from this checkout. In a consuming app, install the archive from its local path.
 
 ```sh
-npm install ./better-drag-1.0.0-dev.1.tgz
+npm install ./better-drag-1.0.0-dev.2.tgz
 ```
 
 ```ts

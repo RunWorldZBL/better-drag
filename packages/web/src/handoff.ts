@@ -13,16 +13,33 @@ export function connectHandoff(
   let pointer: DragInput | undefined
   let contact = 0
   let recipient: DragSession | undefined
-  function finish(reason?: string, time?: number) {
+  let pending: (() => void) | undefined
+  function release(time: number) {
     const active = target
     const input = pointer
     target = undefined
     pointer = undefined
     if (!active || !input || active.sessionId !== contact) return
-    if (reason) active.cancel(reason)
-    else active.up({ ...input, time: time ?? input.time })
+    active.up({ ...input, time })
+  }
+  function prepareCancel(reason: string) {
+    armed = incoming = recipient = undefined
+    const active = target
+    const id = contact
+    target = pointer = undefined
+    if (!active) return
+    const finish = () => {
+      if (pending !== finish) return
+      pending = undefined
+      if (active.sessionId === id) active.cancel(reason)
+    }
+    pending = finish
+    return finish
   }
   source.on('down', (event) => {
+    // A source callback may already be starting the next handoff.
+    pending?.()
+    if (source.sessionId !== event.sessionId) return
     previous = event.time
     const options = read()
     incoming = options && recipient === options.target.session ? armed : undefined
@@ -68,13 +85,6 @@ export function connectHandoff(
     pointer = { ...event.input, x: pointer.x + delta.x, y: pointer.y + delta.y }
     target.move(pointer)
   })
-  source.on('release', (event) => finish(undefined, event.time))
-  source.on('cancel', (event) => {
-    armed = incoming = undefined
-    finish(event.reason ?? 'handoff')
-  })
-  return () => {
-    armed = incoming = recipient = undefined
-    finish('handoff')
-  }
+  source.on('release', (event) => release(event.time))
+  return { prepareCancel, disconnect: () => prepareCancel('handoff')?.() }
 }

@@ -98,3 +98,18 @@ test('native controller accepts runtime disable/enable even without a React wrap
   assert.equal(drag.session.phase, 'disabled')
   assert.equal(drag.session.position.x, 0)
 })
+
+test('native pressure preserves force samples, distinguishing zero from absent force', () => {
+  const samples: (number | undefined)[] = []
+  const drag = createNativeDrag({
+    onDown: (e) => samples.push(e.input.pressure),
+    onDragMove: (e) => samples.push(e.input.pressure),
+    onRelease: (e) => samples.push(e.input.pressure),
+  })
+  drag.start([{ ...touch(1), force: 0.25 }], 0)
+  drag.move([{ ...touch(1, 8), force: 0.75 }], 10)
+  drag.move([{ ...touch(1, 10), force: 0 }], 20)
+  drag.end([touch(1, 10)], 30)
+  assert.deepEqual(samples, [0.25, 0.75, 0, undefined])
+  drag.destroy()
+})

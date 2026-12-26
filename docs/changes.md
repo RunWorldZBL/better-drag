@@ -1,5 +1,18 @@
 # 开发预览变更
 
+## 1.0.0-dev.2
+
+这次私有预览修复了拖动、手势、交接和录制中的边界问题。可从[需求索引](project/traceability.md)查看原实现与验收票。迁移时用新压缩包替换旧依赖并重装，先检查录制工具是否复用目标名称。
+
+- [#2](https://github.com/RunWorldZBL/better-drag/issues/2) 同一拖动暂停后继续时保留原锁轴。新一次拖动重新判断方向。
+- [#3](https://github.com/RunWorldZBL/better-drag/issues/3) 录制中接入非空闲会话或复用已解绑名称会抛错。请在按下前绑定，使用新名称或重开录制，以免回放时起点丢失。
+- [#4](https://github.com/RunWorldZBL/better-drag/issues/4) 轻点打断回弹后物体回到边界内，保留点击，旧会话不重复结算。
+- [#5](https://github.com/RunWorldZBL/better-drag/issues/5) 三指中更换双指配对时，缩放和旋转重新判断局部阈值，累计变换连续。
+- [#6](https://github.com/RunWorldZBL/better-drag/issues/6) 空字符串作为取消原因时，接收交接的目标也取消，不再错误提交。
+- [#46](https://github.com/RunWorldZBL/better-drag/issues/46) 松手回调中仍可能开始吸附或惯性。等待稳定后再录制，提前停止或中途解绑要检查 `truncated`。旧的解绑函数不能移除后来的新绑定。
+- [#47](https://github.com/RunWorldZBL/better-drag/issues/47) 连续交接取消时先分离旧交接，恢复来源并通知双方。任一方的取消回调可以立即开始下一次拖动。
+- 增加安装包 MIT 许可、静态 CDN 入口、浏览器 ESM 和合成压力输入的回归验证。物理触控笔需另行实测。
+
 ## 1.0.0-dev.1
 
 适用于同屏有多个控件，或长列表里需要保留手指滚动的场景。对应 [Q5、Q13 与 Q33](project/decisions.md)。本次更新保持无参数调用和核心默认行为兼容。
