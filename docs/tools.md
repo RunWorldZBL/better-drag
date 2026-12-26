@@ -13,7 +13,7 @@ export function inspect(tile: HTMLElement) {
   return {
     finish() {
       const recording = tools.stop()
-      if (recording.truncated) throw new Error('Recording limit reached')
+      if (recording.truncated) throw new Error('Incomplete recording')
       const result = replay(recording, { axis: 'x' }, 'tile')
       return { recording, result, actual: control.position }
     },
@@ -25,7 +25,9 @@ export function inspect(tile: HTMLElement) {
 }
 ```
 
-在按下之前开始录制，稳定或取消后结束。一次录制中每个目标使用唯一名称。录制时只允许接入空闲会话，解绑后重用同名或中途接入活动会话会抛出错误。若需复用名称，先结束本次录制。松手回调执行时仍可能有后续运动，此时不能开始录制。按下、复位或主动移动打断动画时，取消回调中也不能开始录制。暂停、拖动或惯性与吸附尚未结束时停止或解绑，记录会标记 `truncated: true`。请先检查这个标志，再判断回放能否覆盖最终状态。旧解绑函数不会删除后来建立的新绑定。导出的是规范化输入和命令，含坐标、时间、触点与取消信息。`initial` 是开始录制时的位置，`origins` 是 `reset()` 使用的构造坐标。录制内容只在内存中保留。调用方决定是否保存并管理读写权限。只回放可信的应用记录，函数不会写入 JSON，回放要提供相同的初始配置、约束和求解器。回放不会合成 DOM 事件。可用 `applyAction` 把单个命令送入测试会话。
+在按下之前开始录制，稳定或取消后结束。一次录制中每个目标使用唯一名称。录制时只允许接入空闲会话，解绑后重用同名或中途接入活动会话会抛出错误。若需复用名称，先结束本次录制。松手回调执行时仍可能有后续运动，此时不能开始录制。按下、复位或主动移动打断动画时，取消回调中也不能开始录制。拖动或运动未完成时停止或解绑，包括中途暂停的情况，记录会标记 `truncated: true`。请先检查这个标志，再判断回放能否覆盖最终状态。旧解绑函数不会删除后来建立的新绑定。
+
+导出的是规范化输入和命令，含坐标、时间、触点与取消信息。`initial` 是开始录制时的位置，`origins` 是 `reset()` 使用的构造坐标。录制内容只在内存中保留。调用方决定是否保存并管理读写权限。只回放可信的应用记录，函数不会写入 JSON，回放要提供相同的初始配置、约束和求解器。回放不会合成 DOM 事件。可用 `applyAction` 把单个命令送入测试会话。
 
 `snapshot()` 返回有界事件、冲突、录制状态和帧率。帧率由宿主在活跃期间用 `frame(time)` 逐帧采样。`latency` 要求输入与观察时钟同源。共享触点也可能来自有意交接。可在官网调试页单独打开第二个控制器对照。
 
