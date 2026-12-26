@@ -1,6 +1,6 @@
 {
   "name": "better-drag",
-  "version": "1.0.0-dev.1",
+  "version": "1.0.0-dev.2",
   "description": "Headless drag, drop, gestures and motion for the web, React and React Native.",
   "type": "module",
   "license": "MIT",

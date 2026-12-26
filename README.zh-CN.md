@@ -11,7 +11,7 @@
 当前为**私有开发预览版**。从对应版本的官网取安装包，或在本仓运行下方构建命令。把压缩包复制到使用方项目后安装。
 
 ```sh
-npm install ./better-drag-1.0.0-dev.1.tgz
+npm install ./better-drag-1.0.0-dev.2.tgz
 ```
 
 ```ts
