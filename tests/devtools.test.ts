@@ -206,3 +206,32 @@ test('a stale detach does not clear a later binding of the same session and name
   session.moveBy({ x: 8, y: 0 })
   assert.deepEqual(tools.stop().actions, [])
 })
+
+test('an interrupting command is not an idle boundary for a new recording', () => {
+  for (const action of ['down', 'moveTo', 'reset']) {
+    const session = createDragSession({ snap: 50 })
+    const late = createDevTools()
+    late.record()
+    const bound = createDevTools()
+    bound.attach(session)
+    bound.record()
+    let cancelled = false
+    session.on('cancel', () => {
+      cancelled = true
+      assert.throws(() => late.attach(session), /before pressing/)
+      assert.throws(() => bound.record(), /before pressing/)
+      assert.equal(bound.stop().truncated, true)
+    })
+    session.down({ x: 0, y: 0, time: 0 })
+    session.up({ x: 32, y: 0, time: 10 })
+    if (action === 'down') {
+      session.down({ x: 32, y: 0, time: 15 })
+      session.up({ x: 100, y: 0, time: 30 })
+      session.tick(4000)
+    } else if (action === 'reset') session.reset()
+    else session.moveTo({ x: 100, y: 0 })
+    assert.equal(cancelled, true, action)
+    late.attach(session)
+    assert.deepEqual(replay(late.stop(), { snap: 50 }).position, session.position)
+  }
+})

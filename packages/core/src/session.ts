@@ -90,6 +90,7 @@ export function createBoundSession(
   let sessionId = 0
   let epoch = 0
   let releasing = false
+  let interrupting = 0
   let paused = false
   let disabled = false
   let destroyed = false
@@ -405,7 +406,13 @@ export function createBoundSession(
   function interrupt(reason: string) {
     const before = position
     const stamp = epoch + 1
-    stop(reason, 'keep')
+    // The triggering command has already been observed but still has work to do.
+    interrupting++
+    try {
+      stop(reason, 'keep')
+    } finally {
+      interrupting--
+    }
     return !destroyed && epoch === stamp && position === before
   }
   function place(target: Point, reproject = false) {
@@ -428,7 +435,7 @@ export function createBoundSession(
   }
   const session: DragSession & { readonly [pendingWork]: boolean } = {
     get [pendingWork]() {
-      return releasing || phase !== 'idle'
+      return interrupting > 0 || releasing || phase !== 'idle'
     },
     get animating() {
       return moving() && !paused
@@ -588,7 +595,7 @@ export function createBoundSession(
     down(next) {
       record({ type: 'down', input: next })
       if (!validInput(next) || paused || disabled || destroyed) return false
-      if ((moving() || releasing) && options.interruptible !== false) stop('interrupted', 'keep')
+      if ((moving() || releasing) && options.interruptible !== false) interrupt('interrupted')
       if (phase !== 'idle' || releasing || destroyed || paused || disabled) return false
       epoch++
       initial = position
