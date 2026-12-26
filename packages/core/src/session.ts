@@ -617,7 +617,16 @@ export function createDragSession(options: DragOptions = {}): DragSession {
           releasing = false
         }
         if (epoch === stamp) begin()
-      } else emit('tap')
+      } else {
+        // A tap can interrupt a bounce outside the bounds without starting another drag.
+        const edge = clampToBounds(position, options.bounds)
+        const delta = subtract(edge, position)
+        if (nonzero(delta)) {
+          position = edge
+          emit('change', delta)
+        }
+        if (epoch === stamp) emit('tap')
+      }
       return activated
     },
   }
