@@ -482,3 +482,30 @@ test('invalid runtime bounds do not poison later updates', async () => {
   })
   assert.deepEqual(result, { failures: 1, value: 'pan-y' })
 })
+
+test('an empty cancellation reason cancels both sides of a handoff without committing', async () => {
+  const result = await page.evaluate(() => {
+    const target = lib.drag(outer)
+    const source = lib.drag(box, {
+      bounds: { left: 0, top: 0, right: 50, bottom: 50 },
+      handoff: { target },
+    })
+    const outcomes = [source, target].map((control) => {
+      const events = []
+      for (const type of ['cancel', 'release', 'settled'])
+        control.on(type, (e) => events.push([e.type, e.reason, e.commit]))
+      return events
+    })
+    source.session.down({ x: 0, y: 0, time: 0 })
+    source.session.move({ x: 80, y: 0, time: 10 })
+    const before = [source.position.x, target.position.x]
+    source.cancel('')
+    const after = [source.position.x, target.position.x]
+    source.destroy()
+    target.destroy()
+    return { before, after, outcomes }
+  })
+  assert.deepEqual(result.before, [50, 30])
+  assert.deepEqual(result.after, [0, 0])
+  assert.deepEqual(result.outcomes, [[['cancel', '', false]], [['cancel', '', false]]])
+})

@@ -19,7 +19,7 @@ export function connectHandoff(
     target = undefined
     pointer = undefined
     if (!active || !input || active.sessionId !== contact) return
-    if (reason) active.cancel(reason)
+    if (reason !== undefined) active.cancel(reason)
     else active.up({ ...input, time: time ?? input.time })
   }
   source.on('down', (event) => {
