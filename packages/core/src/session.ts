@@ -53,10 +53,10 @@ export function createDragSession(options: DragOptions = {}): DragSession {
   return createBoundSession(options)
 }
 
-// Adapters must release dependent input before a user callback can start a new contact.
+// Detach dependent input first. Notify it only after the source has painted its restoration.
 export function createBoundSession(
   options: DragOptions,
-  cancelDependent?: (reason: string) => void,
+  prepareCancel?: (reason: string) => (() => void) | undefined,
 ): DragSession {
   validateOptions(options)
   const origin = Object.freeze(add(options.position ?? zero, zero))
@@ -390,11 +390,15 @@ export function createBoundSession(
     const restored = behavior === 'restore' ? limit(start) : position
     const delta = subtract(restored, position)
     if (nonzero(delta)) position = restored
-    cancelDependent?.(reason)
-    if (epoch === stamp && nonzero(delta)) emit('change', delta)
-    if (epoch === stamp) {
-      initial = start
-      emit('cancel', subtract(position, before), reason, zero, zero, behavior === 'commit')
+    const finishCancel = prepareCancel?.(reason)
+    try {
+      if (epoch === stamp && nonzero(delta)) emit('change', delta)
+      if (epoch === stamp) {
+        initial = start
+        emit('cancel', subtract(position, before), reason, zero, zero, behavior === 'commit')
+      }
+    } finally {
+      finishCancel?.()
     }
     return true
   }

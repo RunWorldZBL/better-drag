@@ -556,3 +556,67 @@ test('restarting inside onCancel cancels the old recipient before accepting anot
   })
   assert.deepEqual(result, { next: 'pending', final: ['idle', 'idle', 0], reasons: [''] })
 })
+
+test('a recipient restarting the source sees its restored position and the original cancellation', async () => {
+  const result = await page.evaluate(() => {
+    const at = (x, time, id) => ({ x, y: 0, time, id })
+    const events = []
+    const target = lib.drag(outer, {
+      onCancel(event) {
+        events.push(['target', event.reason])
+        source.session.down(at(10, 20, 2))
+      },
+    })
+    const source = lib.drag(box, {
+      bounds: { left: 0, top: 0, right: 50, bottom: 50 },
+      handoff: { target },
+      onCancel: (event) => events.push(['source', event.reason]),
+    })
+    const before = box.style.translate
+    source.session.down(at(0, 0, 1))
+    source.session.move(at(80, 10, 1))
+    const moved = box.style.translate !== before
+    source.cancel('')
+    const next = source.session.phase
+    source.session.up(at(10, 22, 2))
+    const after = [source.position.x, box.style.translate === before, target.position.x]
+    source.destroy()
+    target.destroy()
+    return { moved, next, after, events }
+  })
+  assert.deepEqual(result, {
+    moved: true,
+    next: 'pending',
+    after: [0, true, 0],
+    events: [
+      ['source', ''],
+      ['target', ''],
+    ],
+  })
+})
+
+test('a new handoff started inside onCancel survives the old cleanup', async () => {
+  const result = await page.evaluate(() => {
+    const at = (x, time, id) => ({ x, y: 0, time, id })
+    const events = []
+    const target = lib.drag(outer, { onCancel: (event) => events.push(event.reason) })
+    const source = lib.drag(box, {
+      bounds: { left: 0, top: 0, right: 50, bottom: 50 },
+      handoff: { target },
+      onCancel() {
+        source.session.down(at(0, 20, 2))
+        source.session.move(at(90, 21, 2))
+      },
+    })
+    source.session.down(at(0, 0, 1))
+    source.session.move(at(80, 10, 1))
+    source.cancel('switch')
+    const next = [target.position.x, target.session.phase]
+    source.session.up(at(90, 22, 2))
+    const final = [source.position.x, target.position.x, target.session.phase]
+    source.destroy()
+    target.destroy()
+    return { next, final, events }
+  })
+  assert.deepEqual(result, { next: [40, 'dragging'], final: [50, 40, 'idle'], events: ['switch'] })
+})
