@@ -509,3 +509,27 @@ test('an empty cancellation reason cancels both sides of a handoff without commi
   assert.deepEqual(result.after, [0, 0])
   assert.deepEqual(result.outcomes, [[['cancel', '', false]], [['cancel', '', false]]])
 })
+
+test('synthetic pen pressure reaches public drag events, including zero and the browser default', async () => {
+  const samples = await page.evaluate(() => {
+    const control = lib.drag(box)
+    for (const type of ['down', 'dragMove', 'release'])
+      control.on(type, (e) => trace.push([e.type, e.pointerType, e.input.pressure]))
+    const send = (type, clientX, options) =>
+      box.dispatchEvent(
+        new PointerEvent(type, { pointerId: 7, pointerType: 'pen', clientX, ...options }),
+      )
+    send('pointerdown', 0, { pressure: 0.25 })
+    send('pointermove', 5, { pressure: 0.75 })
+    send('pointermove', 9, { pressure: 0 })
+    send('pointerup', 9, {})
+    control.destroy()
+    return trace
+  })
+  assert.deepEqual(samples, [
+    ['down', 'pen', 0.25],
+    ['dragMove', 'pen', 0.75],
+    ['dragMove', 'pen', 0],
+    ['release', 'pen', 0],
+  ])
+})
