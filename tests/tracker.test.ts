@@ -11,7 +11,8 @@ const issue = {
   state: 'OPEN',
   parent: { url: `${repo}/issues/1` },
   assignees: { totalCount: 1 },
-  comments: { totalCount: 0 },
+  blockedBy: { totalCount: 0, nodes: [] },
+  comments: { nodes: [] },
 }
 const item = { content: issue, status: { name: 'In Progress' }, isArchived: false }
 
@@ -33,8 +34,29 @@ test('the live project check detects swapped issues, missing owners and unsuppor
   assert.throws(() => verifyIssueLinks(entry, [done]), /status/)
   const closed = { ...issue, state: 'CLOSED' }
   assert.throws(() => verifyIssueLinks(entry, [{ ...done, content: closed }]), /evidence/)
-  assert.deepEqual(
-    verifyIssueLinks(entry, [{ ...done, content: { ...closed, comments: { totalCount: 1 } } }]),
-    [url],
+  const body = [
+    '## 验收记录',
+    '**结论** 通过',
+    '**结果** 点击保持原位',
+    '**复验** ./tools/dev check',
+    `${repo}/commit/${'a'.repeat(40)}`,
+  ].join('\n')
+  const complete = { ...closed, comments: { nodes: [{ body }] } }
+  for (const invalid of [
+    '已完成',
+    body.replace('通过', '待人工'),
+    body.replace('**复验**', ''),
+    body.replace('**结果**', ''),
+    body.replace('/commit/', '/tree/'),
+    body.replace('better-drag/', 'better-drag-docs/'),
+  ]) {
+    const content = { ...closed, comments: { nodes: [{ body: invalid }] } }
+    assert.throws(() => verifyIssueLinks(entry, [{ ...done, content }]), /evidence/)
+  }
+  const blockedBy = { totalCount: 1, nodes: [{ state: 'OPEN' }] }
+  assert.throws(
+    () => verifyIssueLinks(entry, [{ ...done, content: { ...complete, blockedBy } }]),
+    /blocker/,
   )
+  assert.deepEqual(verifyIssueLinks(entry, [{ ...done, content: complete }]), [url])
 })
