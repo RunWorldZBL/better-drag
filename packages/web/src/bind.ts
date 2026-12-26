@@ -57,7 +57,7 @@ export function bind(element: HTMLElement, initial: WebDragOptions = {}): DragCo
   }
   const session = createBoundSession(
     coreOptions(options, options.position ?? { x: 0, y: 0 }),
-    (reason) => handoff(reason),
+    (reason) => handoff.prepareCancel(reason),
   )
   const handoff = connectHandoff(session, () => options.handoff)
   let resize: ResizeObserver | undefined
@@ -382,7 +382,7 @@ export function bind(element: HTMLElement, initial: WebDragOptions = {}): DragCo
           old.axis !== current.axis ||
           old.mode !== current.mode)
       )
-        handoff()
+        handoff.disconnect()
       if ('bounds' in patch) watchBounds()
       sync()
     },
@@ -394,7 +394,12 @@ export function bind(element: HTMLElement, initial: WebDragOptions = {}): DragCo
       resize?.disconnect()
       unwatch()
       lifecycle.abort()
-      disposeAll([handoff, session.destroy, host.destroy, ...[...plugins.values()].reverse()])
+      disposeAll([
+        handoff.disconnect,
+        session.destroy,
+        host.destroy,
+        ...[...plugins.values()].reverse(),
+      ])
     },
   }
   session.on('down', watchSession)

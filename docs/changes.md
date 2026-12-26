@@ -10,7 +10,7 @@
 - [#5](https://github.com/RunWorldZBL/better-drag/issues/5) 三指中更换双指配对时，缩放和旋转重新判断局部阈值，累计变换连续。
 - [#6](https://github.com/RunWorldZBL/better-drag/issues/6) 空字符串作为取消原因时，接收交接的目标也取消，不再错误提交。
 - [#46](https://github.com/RunWorldZBL/better-drag/issues/46) 松手回调中仍可能开始吸附或惯性。等待稳定后再录制，提前停止或中途解绑要检查 `truncated`。旧的解绑函数不能移除后来的新绑定。
-- [#47](https://github.com/RunWorldZBL/better-drag/issues/47) 连续交接时先取消目标，再调用来源的取消回调。回调可以立即开始下一次拖动。
+- [#47](https://github.com/RunWorldZBL/better-drag/issues/47) 连续交接取消时先分离旧交接，恢复来源并通知双方。任一方的取消回调可以立即开始下一次拖动。
 - 增加安装包 MIT 许可、静态 CDN 入口、浏览器 ESM 和合成压力输入的回归验证。物理触控笔需另行实测。
 
 ## 1.0.0-dev.1
