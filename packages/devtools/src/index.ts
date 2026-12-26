@@ -171,6 +171,9 @@ export function createDevTools(options: InspectorOptions = {}) {
   let actions: TraceEntry[] = []
   let initial: Record<string, Point> = Object.create(null)
   let origins: Record<string, Point> = Object.create(null)
+  function requireIdle(session: DragSession) {
+    if (session.phase !== 'idle') throw new Error('Record before pressing the target')
+  }
   function capture(name: string, session: DragSession) {
     initial[name] = session.position
     origins[name] = session.origin
@@ -180,8 +183,12 @@ export function createDevTools(options: InspectorOptions = {}) {
   let destroyed = false
   function attach(session: DragSession, name = 'drag') {
     if (destroyed) throw new Error('Inspector destroyed')
-    if (!name || bindings.has(name)) throw new Error('Expected a unique target name')
-    if (recording) capture(name, session)
+    if (!name || bindings.has(name) || (recording && Object.hasOwn(initial, name)))
+      throw new Error('Expected a unique target name')
+    if (recording) {
+      requireIdle(session)
+      capture(name, session)
+    }
     const offAction = session.observe((action) => {
       if (!recording) return
       if (actions.length === limit) {
@@ -232,8 +239,7 @@ export function createDevTools(options: InspectorOptions = {}) {
   }
   function record() {
     if (destroyed) throw new Error('Inspector destroyed')
-    for (const { session } of bindings.values())
-      if (session.phase !== 'idle') throw new Error('Record before pressing the target')
+    for (const { session } of bindings.values()) requireIdle(session)
     clear()
     for (const [name, { session }] of bindings) capture(name, session)
     recording = true
