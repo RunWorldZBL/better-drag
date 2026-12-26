@@ -4,6 +4,7 @@
 
 | 要解决的问题 | 入口 |
 | --- | --- |
+| 按需求查实现、工单和验收结果 | [需求索引](traceability.md) · [本仓主规格](https://github.com/RunWorldZBL/better-drag/issues/1) · [统一看板](https://github.com/users/RunWorldZBL/projects/4/views/2) |
 | 为什么是通用库，哪些场景必须覆盖 | [Q1–Q43 产品决定](decisions.md) |
 | 有哪些先例，哪些早期建议已修订 | [调研和场景](research.md) |
 | 模块如何协作，哪些选择尚待实测 | [架构设计](../architecture.md) 与 [决策记录](../adr/) |

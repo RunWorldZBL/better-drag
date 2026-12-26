@@ -2,7 +2,7 @@
 
 # Better Drag
 
-[English](README.md) · [官网与示例](https://github.com/RunWorldZBL/better-drag-docs) · [项目决定](docs/project/README.md) · [性能与兼容性](docs/performance.md) · [MIT 许可](LICENSE)
+[English](README.md) · [官网与示例](https://github.com/RunWorldZBL/better-drag-docs) · [项目决定](docs/project/README.md) · [性能与兼容性](docs/performance.md) · [MIT 许可](LICENSE) · [需求验收](docs/project/traceability.md)
 
 用一次调用让元素可拖动。需要更复杂的手感时，再加入约束、惯性、多指手势与排序。界面结构、绘制和业务数据由你决定。库采用 TypeScript 编写，核心零运行时依赖，所有模块零遥测。
 
