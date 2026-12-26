@@ -1,9 +1,5 @@
-import {
-  createDragSession,
-  type DragInput,
-  type DragOptions,
-  type Point,
-} from '../../core/src/index.ts'
+import type { DragInput, DragOptions, Point } from '../../core/src/index.ts'
+import { createBoundSession } from '../../core/src/session.ts'
 import { disposeAll } from './dispose.ts'
 import { connectHandoff } from './handoff.ts'
 import { presentation } from './presentation.ts'
@@ -59,7 +55,10 @@ export function bind(element: HTMLElement, initial: WebDragOptions = {}): DragCo
     if (resolved || 'bounds' in patch) Object.assign(result, { bounds: resolved })
     return result
   }
-  const session = createDragSession(coreOptions(options, options.position ?? { x: 0, y: 0 }))
+  const session = createBoundSession(
+    coreOptions(options, options.position ?? { x: 0, y: 0 }),
+    (reason) => handoff.prepareCancel(reason),
+  )
   const handoff = connectHandoff(session, () => options.handoff)
   let resize: ResizeObserver | undefined
   function watchBounds() {
@@ -383,7 +382,7 @@ export function bind(element: HTMLElement, initial: WebDragOptions = {}): DragCo
           old.axis !== current.axis ||
           old.mode !== current.mode)
       )
-        handoff()
+        handoff.disconnect()
       if ('bounds' in patch) watchBounds()
       sync()
     },
@@ -395,7 +394,12 @@ export function bind(element: HTMLElement, initial: WebDragOptions = {}): DragCo
       resize?.disconnect()
       unwatch()
       lifecycle.abort()
-      disposeAll([handoff, session.destroy, host.destroy, ...[...plugins.values()].reverse()])
+      disposeAll([
+        handoff.disconnect,
+        session.destroy,
+        host.destroy,
+        ...[...plugins.values()].reverse(),
+      ])
     },
   }
   session.on('down', watchSession)

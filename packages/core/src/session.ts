@@ -40,8 +40,24 @@ function direction({ x, y }: Point): DragEvent['direction'] {
   return y < 0 ? 'up' : 'down'
 }
 
+// Internal to the package. Paused input and release callbacks can hide unfinished work
+// behind a public phase that is not 'dragging' or an animation.
+const pendingWork = Symbol.for('better-drag.session.pendingWork')
+export function hasPendingWork(session: DragSession) {
+  if (pendingWork in session) return Boolean(session[pendingWork])
+  return !['idle', 'disabled', 'destroyed'].includes(session.phase)
+}
+
 /** A deterministic drag driven entirely by host input and frame timestamps. */
 export function createDragSession(options: DragOptions = {}): DragSession {
+  return createBoundSession(options)
+}
+
+// Detach dependent input first. Notify it only after the source has painted its restoration.
+export function createBoundSession(
+  options: DragOptions,
+  prepareCancel?: (reason: string) => (() => void) | undefined,
+): DragSession {
   validateOptions(options)
   const origin = Object.freeze(add(options.position ?? zero, zero))
   let position = clampToBounds(origin, options.bounds)
@@ -74,6 +90,7 @@ export function createDragSession(options: DragOptions = {}): DragSession {
   let sessionId = 0
   let epoch = 0
   let releasing = false
+  let interrupting = 0
   let paused = false
   let disabled = false
   let destroyed = false
@@ -133,7 +150,7 @@ export function createDragSession(options: DragOptions = {}): DragSession {
   }
   function rebase(next: DragInput) {
     syncStretch()
-    locked = undefined
+    if (options.axis !== 'lock') locked = undefined
     cross = 0
     input = anchor = next
     time = next.time
@@ -372,13 +389,16 @@ export function createDragSession(options: DragOptions = {}): DragSession {
     const before = position
     const restored = behavior === 'restore' ? limit(start) : position
     const delta = subtract(restored, position)
-    if (nonzero(delta)) {
-      position = restored
-      emit('change', delta)
-    }
-    if (epoch === stamp) {
-      initial = start
-      emit('cancel', subtract(position, before), reason, zero, zero, behavior === 'commit')
+    if (nonzero(delta)) position = restored
+    const finishCancel = prepareCancel?.(reason)
+    try {
+      if (epoch === stamp && nonzero(delta)) emit('change', delta)
+      if (epoch === stamp) {
+        initial = start
+        emit('cancel', subtract(position, before), reason, zero, zero, behavior === 'commit')
+      }
+    } finally {
+      finishCancel?.()
     }
     return true
   }
@@ -390,7 +410,13 @@ export function createDragSession(options: DragOptions = {}): DragSession {
   function interrupt(reason: string) {
     const before = position
     const stamp = epoch + 1
-    stop(reason, 'keep')
+    // The triggering command has already been observed but still has work to do.
+    interrupting++
+    try {
+      stop(reason, 'keep')
+    } finally {
+      interrupting--
+    }
     return !destroyed && epoch === stamp && position === before
   }
   function place(target: Point, reproject = false) {
@@ -411,7 +437,10 @@ export function createDragSession(options: DragOptions = {}): DragSession {
     emit('change', delta)
     return true
   }
-  return {
+  const session: DragSession & { readonly [pendingWork]: boolean } = {
+    get [pendingWork]() {
+      return interrupting > 0 || releasing || phase !== 'idle'
+    },
     get animating() {
       return moving() && !paused
     },
@@ -570,7 +599,7 @@ export function createDragSession(options: DragOptions = {}): DragSession {
     down(next) {
       record({ type: 'down', input: next })
       if (!validInput(next) || paused || disabled || destroyed) return false
-      if ((moving() || releasing) && options.interruptible !== false) stop('interrupted', 'keep')
+      if ((moving() || releasing) && options.interruptible !== false) interrupt('interrupted')
       if (phase !== 'idle' || releasing || destroyed || paused || disabled) return false
       epoch++
       initial = position
@@ -617,8 +646,18 @@ export function createDragSession(options: DragOptions = {}): DragSession {
           releasing = false
         }
         if (epoch === stamp) begin()
-      } else emit('tap')
+      } else {
+        // A tap can interrupt a bounce outside the bounds without starting another drag.
+        const edge = clampToBounds(position, options.bounds)
+        const delta = subtract(edge, position)
+        if (nonzero(delta)) {
+          position = edge
+          emit('change', delta)
+        }
+        if (epoch === stamp) emit('tap')
+      }
       return activated
     },
   }
+  return session
 }

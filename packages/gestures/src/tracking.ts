@@ -88,7 +88,7 @@ export function track() {
     if (history.at(-1)?.time !== time) history.push({ time, point: translation })
     maxDistance = Math.max(maxDistance, Math.hypot(translation.x, translation.y))
     maxContacts = Math.max(maxContacts, contacts.length)
-    return {
+    const frame: GestureFrame = {
       id,
       source,
       origin,
@@ -109,6 +109,12 @@ export function track() {
       scale: transform.scale,
       rotation: transform.rotation,
     }
+    // Up still describes the old pair. The next sample may use a waiting contact.
+    if (source === 'up' && points.size >= 2 && (contacts[0]?.id === id || contacts[1]?.id === id)) {
+      pairScale = 1
+      pairRotation = 0
+    }
+    return frame
   }
   return { record, empty: () => points.size === 0 }
 }

@@ -482,3 +482,141 @@ test('invalid runtime bounds do not poison later updates', async () => {
   })
   assert.deepEqual(result, { failures: 1, value: 'pan-y' })
 })
+
+test('an empty cancellation reason cancels both sides of a handoff without committing', async () => {
+  const result = await page.evaluate(() => {
+    const target = lib.drag(outer)
+    const source = lib.drag(box, {
+      bounds: { left: 0, top: 0, right: 50, bottom: 50 },
+      handoff: { target },
+    })
+    const outcomes = [source, target].map((control) => {
+      const events = []
+      for (const type of ['cancel', 'release', 'settled'])
+        control.on(type, (e) => events.push([e.type, e.reason, e.commit]))
+      return events
+    })
+    source.session.down({ x: 0, y: 0, time: 0 })
+    source.session.move({ x: 80, y: 0, time: 10 })
+    const before = [source.position.x, target.position.x]
+    source.cancel('')
+    const after = [source.position.x, target.position.x]
+    source.destroy()
+    target.destroy()
+    return { before, after, outcomes }
+  })
+  assert.deepEqual(result.before, [50, 30])
+  assert.deepEqual(result.after, [0, 0])
+  assert.deepEqual(result.outcomes, [[['cancel', '', false]], [['cancel', '', false]]])
+})
+
+test('synthetic pen pressure reaches public drag events, including zero and the browser default', async () => {
+  const samples = await page.evaluate(() => {
+    const control = lib.drag(box)
+    for (const type of ['down', 'dragMove', 'release'])
+      control.on(type, (e) => trace.push([e.type, e.pointerType, e.input.pressure]))
+    const send = (type, clientX, options) =>
+      box.dispatchEvent(
+        new PointerEvent(type, { pointerId: 7, pointerType: 'pen', clientX, ...options }),
+      )
+    send('pointerdown', 0, { pressure: 0.25 })
+    send('pointermove', 5, { pressure: 0.75 })
+    send('pointermove', 9, { pressure: 0 })
+    send('pointerup', 9, {})
+    control.destroy()
+    return trace
+  })
+  assert.deepEqual(samples, [
+    ['down', 'pen', 0.25],
+    ['dragMove', 'pen', 0.75],
+    ['dragMove', 'pen', 0],
+    ['release', 'pen', 0],
+  ])
+})
+
+test('restarting inside onCancel cancels the old recipient before accepting another contact', async () => {
+  const result = await page.evaluate(() => {
+    const at = (x, time, id) => ({ x, y: 0, time, id })
+    const reasons = []
+    const target = lib.drag(outer, { onCancel: (event) => reasons.push(event.reason) })
+    const source = lib.drag(box, {
+      bounds: { left: 0, top: 0, right: 50, bottom: 50 },
+      handoff: { target },
+      onCancel: () => source.session.down(at(10, 20, 2)),
+    })
+    source.session.down(at(0, 0, 1))
+    source.session.move(at(80, 10, 1))
+    source.cancel('')
+    const next = source.session.phase
+    source.session.up(at(10, 22, 2))
+    const final = [source.session.phase, target.session.phase, target.position.x]
+    source.destroy()
+    target.destroy()
+    return { next, final, reasons }
+  })
+  assert.deepEqual(result, { next: 'pending', final: ['idle', 'idle', 0], reasons: [''] })
+})
+
+test('a recipient restarting the source sees its restored position and the original cancellation', async () => {
+  const result = await page.evaluate(() => {
+    const at = (x, time, id) => ({ x, y: 0, time, id })
+    const events = []
+    const target = lib.drag(outer, {
+      onCancel(event) {
+        events.push(['target', event.reason])
+        source.session.down(at(10, 20, 2))
+      },
+    })
+    const source = lib.drag(box, {
+      bounds: { left: 0, top: 0, right: 50, bottom: 50 },
+      handoff: { target },
+      onCancel: (event) => events.push(['source', event.reason]),
+    })
+    const before = box.style.translate
+    source.session.down(at(0, 0, 1))
+    source.session.move(at(80, 10, 1))
+    const moved = box.style.translate !== before
+    source.cancel('')
+    const next = source.session.phase
+    source.session.up(at(10, 22, 2))
+    const after = [source.position.x, box.style.translate === before, target.position.x]
+    source.destroy()
+    target.destroy()
+    return { moved, next, after, events }
+  })
+  assert.deepEqual(result, {
+    moved: true,
+    next: 'pending',
+    after: [0, true, 0],
+    events: [
+      ['source', ''],
+      ['target', ''],
+    ],
+  })
+})
+
+test('a new handoff started inside onCancel survives the old cleanup', async () => {
+  const result = await page.evaluate(() => {
+    const at = (x, time, id) => ({ x, y: 0, time, id })
+    const events = []
+    const target = lib.drag(outer, { onCancel: (event) => events.push(event.reason) })
+    const source = lib.drag(box, {
+      bounds: { left: 0, top: 0, right: 50, bottom: 50 },
+      handoff: { target },
+      onCancel() {
+        source.session.down(at(0, 20, 2))
+        source.session.move(at(90, 21, 2))
+      },
+    })
+    source.session.down(at(0, 0, 1))
+    source.session.move(at(80, 10, 1))
+    source.cancel('switch')
+    const next = [target.position.x, target.session.phase]
+    source.session.up(at(90, 22, 2))
+    const final = [source.position.x, target.position.x, target.session.phase]
+    source.destroy()
+    target.destroy()
+    return { next, final, events }
+  })
+  assert.deepEqual(result, { next: [40, 'dragging'], final: [50, 40, 'idle'], events: ['switch'] })
+})

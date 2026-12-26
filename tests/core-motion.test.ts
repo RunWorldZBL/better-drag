@@ -227,3 +227,24 @@ test('layout refresh and a new press during elastic recovery preserve the visibl
   s.move({ x: 4, y: 0, time: 140 })
   assert.ok(Math.abs(s.position.x - (visible + 2)) < 1e-8)
 })
+
+test('a tap during elastic recovery returns inside bounds without completing the interrupted drag', () => {
+  const events: string[] = []
+  const s = fling({
+    bounds: { left: 0, top: 0, right: 50, bottom: 10 },
+    bounce: { elasticity: 0.5 },
+    onCancel: (e) => events.push(e.reason ?? ''),
+    onTap: (e) => events.push(e.type),
+    onRelease: (e) => events.push(e.type),
+    onSettled: (e) => events.push(e.type),
+  })
+  s.tick(125)
+  const visible = s.position.x
+  assert.ok(visible > 50)
+  s.down({ x: 0, y: 0, time: 130 })
+  assert.equal(s.position.x, visible)
+  s.up({ x: 0, y: 0, time: 131 })
+  assert.equal(s.tick(5000), false)
+  assert.equal(s.position.x, 50)
+  assert.deepEqual(events, ['release', 'interrupted', 'tap'])
+})

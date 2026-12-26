@@ -26,6 +26,11 @@ try {
   const dir = join(temp, 'node_modules/better-drag')
   const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
   assert.equal(pkg.version, info.version)
+  assert.equal(pkg.license, 'MIT')
+  assert.deepEqual(readFileSync(join(dir, 'LICENSE')), readFileSync('LICENSE'), 'Packaged LICENSE')
+  for (const cdn of ['unpkg', 'jsdelivr']) {
+    assert.equal(pkg[cdn], './dist/better-drag.min.js', cdn)
+  }
   assert.deepEqual(Object.keys(pkg.dependencies ?? {}), [])
   assert.equal(pkg.sideEffects, false)
   const consumer = `import { drag, createDragSession, type WebDragOptions } from 'better-drag'
@@ -116,15 +121,39 @@ export const api = [createNativeDrag, NativeDragView, useNativeDrag, useNativeGe
   typecheck('--skipLibCheck', '--lib', 'es2022', 'native.mts')
   const browser = await chromium.launch({ channel: 'chrome', headless: true })
   try {
-    for (const bundle of ['better-drag', 'better-drag.full']) {
+    const base = `https://cdn.invalid/${pkg.name}@${pkg.version}/`
+    for (const [file, full] of [
+      [pkg.unpkg, false],
+      ['./dist/better-drag.full.min.js', true],
+      ['./dist/better-drag.esm.js', false],
+      ['./dist/better-drag.full.esm.js', true],
+    ]) {
       const page = await browser.newPage()
-      await page.setContent('<button id="drag">Drag</button>')
-      await page.addScriptTag({ path: join(dir, 'dist', `${bundle}.min.js`) })
-      const full = await page.evaluate(() => {
-        window.group = window.BetterDrag.drag('#drag')
-        return Boolean(window.BetterDrag.sortable)
+      const url = new URL(file, base).href
+      const body = readFileSync(join(dir, file))
+      // Serve only this installed file. A standalone build cannot fetch extra chunks.
+      await page.route('**/*', (route) => {
+        if (route.request().url() !== url) return route.abort()
+        return route.fulfill({
+          body,
+          contentType: 'text/javascript',
+          headers: { 'Access-Control-Allow-Origin': '*' },
+        })
       })
-      assert.equal(full, bundle.endsWith('.full'))
+      await page.setContent('<button id="drag">Drag</button>')
+      const esm = file.endsWith('.esm.js')
+      if (!esm) await page.addScriptTag({ url })
+      const exports = await page.evaluate(
+        async (source) => {
+          const api = source ? await import(source) : window.BetterDrag
+          window.group = api.drag('#drag')
+          return ['sortable', 'gestures', 'createDevTools', 'createPreviewQueue'].map(
+            (name) => typeof api[name],
+          )
+        },
+        esm ? url : null,
+      )
+      assert.deepEqual(exports, Array(4).fill(full ? 'function' : 'undefined'), file)
       await page.mouse.move(16, 16)
       await page.mouse.down()
       await page.mouse.move(92, 85)
@@ -136,7 +165,7 @@ export const api = [createNativeDrag, NativeDragView, useNativeDrag, useNativeGe
     await browser.close()
   }
   console.log(
-    'Offline npm consumer, browser scripts, entry points, NodeNext types and tree shaking passed.',
+    'Offline npm consumer, MIT license, CDN paths, browser scripts and ESM, NodeNext types and tree shaking passed.',
   )
 } finally {
   rmSync(temp, { recursive: true, force: true })

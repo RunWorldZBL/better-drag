@@ -7,6 +7,7 @@ import {
   type DragSession,
   type Point,
 } from '../../core/src/index.ts'
+import { hasPendingWork } from '../../core/src/session.ts'
 
 export interface TraceEntry {
   /** Responding component. */
@@ -24,7 +25,7 @@ export interface Recording {
   readonly origins?: Readonly<Record<string, Point>>
   /** Ordered commands since record(). Callbacks are excluded. */
   readonly actions: readonly TraceEntry[]
-  /** True if the configured limit was reached. The stored prefix can still be inspected. */
+  /** True after losing commands to the limit or ending capture during unfinished input or motion. */
   readonly truncated: boolean
 }
 export interface Inspection {
@@ -171,6 +172,10 @@ export function createDevTools(options: InspectorOptions = {}) {
   let actions: TraceEntry[] = []
   let initial: Record<string, Point> = Object.create(null)
   let origins: Record<string, Point> = Object.create(null)
+  function requireIdle(session: DragSession) {
+    if (session.phase !== 'idle' || hasPendingWork(session))
+      throw new Error('Record before pressing the target')
+  }
   function capture(name: string, session: DragSession) {
     initial[name] = session.position
     origins[name] = session.origin
@@ -180,8 +185,12 @@ export function createDevTools(options: InspectorOptions = {}) {
   let destroyed = false
   function attach(session: DragSession, name = 'drag') {
     if (destroyed) throw new Error('Inspector destroyed')
-    if (!name || bindings.has(name)) throw new Error('Expected a unique target name')
-    if (recording) capture(name, session)
+    if (!name || bindings.has(name) || (recording && Object.hasOwn(initial, name)))
+      throw new Error('Expected a unique target name')
+    if (recording) {
+      requireIdle(session)
+      capture(name, session)
+    }
     const offAction = session.observe((action) => {
       if (!recording) return
       if (actions.length === limit) {
@@ -211,7 +220,8 @@ export function createDevTools(options: InspectorOptions = {}) {
       options.onEvent?.(entry)
     })
     function detach() {
-      if (bindings.get(name)?.session !== session) return
+      if (bindings.get(name)?.detach !== detach) return
+      if (recording && hasPendingWork(session)) truncated = true
       forget(name)
       offAction()
       offEvent()
@@ -232,13 +242,17 @@ export function createDevTools(options: InspectorOptions = {}) {
   }
   function record() {
     if (destroyed) throw new Error('Inspector destroyed')
-    for (const { session } of bindings.values())
-      if (session.phase !== 'idle') throw new Error('Record before pressing the target')
+    for (const { session } of bindings.values()) requireIdle(session)
     clear()
     for (const [name, { session }] of bindings) capture(name, session)
     recording = true
   }
   function stop(): Recording {
+    if (recording) {
+      for (const { session } of bindings.values()) {
+        if (hasPendingWork(session)) truncated = true
+      }
+    }
     recording = false
     return {
       version: 1,

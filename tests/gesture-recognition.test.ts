@@ -441,3 +441,31 @@ test('nested input from a completion observer begins a fresh gesture after all o
     'multi/end',
   ])
 })
+
+test('a new pair gets fresh thresholds without losing the cumulative transform', () => {
+  const { send, events, phases } = watch({
+    recognizers: [
+      { name: 'pinch', threshold: 0.5 },
+      { name: 'rotate', threshold: 120 },
+    ],
+  })
+  send('down', 0, 0, 0)
+  send('down', 100, 0, 1, 2)
+  send('move', 0, 140, 2, 2)
+  send('down', 100, 140, 3, 3)
+  send('up', 0, 0, 4)
+  send('move', 110, 140, 5, 3)
+  send('move', 0, 250, 6, 3)
+  assert.deepEqual(phases(), [])
+
+  // A spectator leaving must not reset the current pair's 1.1x and 90 degrees.
+  send('down', 80, 80, 7, 4)
+  send('up', 80, 80, 8, 4)
+  send('move', -160, 140, 9, 3)
+  assert.deepEqual(phases(), ['pinch/start', 'rotate/start'])
+  const frame = events[0]
+  assert.ok(frame && Math.abs(frame.pairScale - 1.6) < 1e-9)
+  assert.equal(frame.pairRotation, 180)
+  assert.ok(Math.abs(frame.scale - 2.24) < 1e-9)
+  assert.equal(frame.rotation, 270)
+})
