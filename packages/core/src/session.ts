@@ -40,6 +40,14 @@ function direction({ x, y }: Point): DragEvent['direction'] {
   return y < 0 ? 'up' : 'down'
 }
 
+// Internal to the package. Paused input and release callbacks can hide unfinished work
+// behind a public phase that is not 'dragging' or an animation.
+const pendingWork = Symbol.for('better-drag.session.pendingWork')
+export function hasPendingWork(session: DragSession) {
+  if (pendingWork in session) return Boolean(session[pendingWork])
+  return !['idle', 'disabled', 'destroyed'].includes(session.phase)
+}
+
 /** A deterministic drag driven entirely by host input and frame timestamps. */
 export function createDragSession(options: DragOptions = {}): DragSession {
   validateOptions(options)
@@ -411,7 +419,10 @@ export function createDragSession(options: DragOptions = {}): DragSession {
     emit('change', delta)
     return true
   }
-  return {
+  const session: DragSession & { readonly [pendingWork]: boolean } = {
+    get [pendingWork]() {
+      return releasing || phase !== 'idle'
+    },
     get animating() {
       return moving() && !paused
     },
@@ -630,4 +641,5 @@ export function createDragSession(options: DragOptions = {}): DragSession {
       return activated
     },
   }
+  return session
 }

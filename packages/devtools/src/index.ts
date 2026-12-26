@@ -7,6 +7,7 @@ import {
   type DragSession,
   type Point,
 } from '../../core/src/index.ts'
+import { hasPendingWork } from '../../core/src/session.ts'
 
 export interface TraceEntry {
   /** Responding component. */
@@ -172,7 +173,8 @@ export function createDevTools(options: InspectorOptions = {}) {
   let initial: Record<string, Point> = Object.create(null)
   let origins: Record<string, Point> = Object.create(null)
   function requireIdle(session: DragSession) {
-    if (session.phase !== 'idle') throw new Error('Record before pressing the target')
+    if (session.phase !== 'idle' || hasPendingWork(session))
+      throw new Error('Record before pressing the target')
   }
   function capture(name: string, session: DragSession) {
     initial[name] = session.position
