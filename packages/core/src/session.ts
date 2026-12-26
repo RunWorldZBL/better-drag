@@ -50,6 +50,14 @@ export function hasPendingWork(session: DragSession) {
 
 /** A deterministic drag driven entirely by host input and frame timestamps. */
 export function createDragSession(options: DragOptions = {}): DragSession {
+  return createBoundSession(options)
+}
+
+// Adapters must release dependent input before a user callback can start a new contact.
+export function createBoundSession(
+  options: DragOptions,
+  cancelDependent?: (reason: string) => void,
+): DragSession {
   validateOptions(options)
   const origin = Object.freeze(add(options.position ?? zero, zero))
   let position = clampToBounds(origin, options.bounds)
@@ -380,10 +388,9 @@ export function createDragSession(options: DragOptions = {}): DragSession {
     const before = position
     const restored = behavior === 'restore' ? limit(start) : position
     const delta = subtract(restored, position)
-    if (nonzero(delta)) {
-      position = restored
-      emit('change', delta)
-    }
+    if (nonzero(delta)) position = restored
+    cancelDependent?.(reason)
+    if (epoch === stamp && nonzero(delta)) emit('change', delta)
     if (epoch === stamp) {
       initial = start
       emit('cancel', subtract(position, before), reason, zero, zero, behavior === 'commit')

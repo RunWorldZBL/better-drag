@@ -69,12 +69,8 @@ export function connectHandoff(
     target.move(pointer)
   })
   source.on('release', (event) => finish(undefined, event.time))
-  source.on('cancel', (event) => {
-    armed = incoming = undefined
-    finish(event.reason ?? 'handoff')
-  })
-  return () => {
+  return (reason = 'handoff') => {
     armed = incoming = recipient = undefined
-    finish('handoff')
+    finish(reason)
   }
 }

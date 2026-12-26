@@ -533,3 +533,26 @@ test('synthetic pen pressure reaches public drag events, including zero and the 
     ['release', 'pen', 0],
   ])
 })
+
+test('restarting inside onCancel cancels the old recipient before accepting another contact', async () => {
+  const result = await page.evaluate(() => {
+    const at = (x, time, id) => ({ x, y: 0, time, id })
+    const reasons = []
+    const target = lib.drag(outer, { onCancel: (event) => reasons.push(event.reason) })
+    const source = lib.drag(box, {
+      bounds: { left: 0, top: 0, right: 50, bottom: 50 },
+      handoff: { target },
+      onCancel: () => source.session.down(at(10, 20, 2)),
+    })
+    source.session.down(at(0, 0, 1))
+    source.session.move(at(80, 10, 1))
+    source.cancel('')
+    const next = source.session.phase
+    source.session.up(at(10, 22, 2))
+    const final = [source.session.phase, target.session.phase, target.position.x]
+    source.destroy()
+    target.destroy()
+    return { next, final, reasons }
+  })
+  assert.deepEqual(result, { next: 'pending', final: ['idle', 'idle', 0], reasons: [''] })
+})
