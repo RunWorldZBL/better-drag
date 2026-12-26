@@ -25,7 +25,7 @@ export interface Recording {
   readonly origins?: Readonly<Record<string, Point>>
   /** Ordered commands since record(). Callbacks are excluded. */
   readonly actions: readonly TraceEntry[]
-  /** True if the configured limit was reached. The stored prefix can still be inspected. */
+  /** True after losing commands to the limit or ending capture during unfinished input or motion. */
   readonly truncated: boolean
 }
 export interface Inspection {
@@ -220,7 +220,8 @@ export function createDevTools(options: InspectorOptions = {}) {
       options.onEvent?.(entry)
     })
     function detach() {
-      if (bindings.get(name)?.session !== session) return
+      if (bindings.get(name)?.detach !== detach) return
+      if (recording && hasPendingWork(session)) truncated = true
       forget(name)
       offAction()
       offEvent()
@@ -247,6 +248,11 @@ export function createDevTools(options: InspectorOptions = {}) {
     recording = true
   }
   function stop(): Recording {
+    if (recording) {
+      for (const { session } of bindings.values()) {
+        if (hasPendingWork(session)) truncated = true
+      }
+    }
     recording = false
     return {
       version: 1,
