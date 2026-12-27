@@ -1,10 +1,31 @@
 import assert from 'node:assert/strict'
 
 const within = (x, max) => Number.isFinite(x) && x >= 0 && x <= max
+
+export function timestamp(value) {
+  const ms = Date.parse(value)
+  assert.ok(Number.isFinite(ms))
+  assert.equal(new Date(ms).toISOString(), value)
+  return ms
+}
+
+function checkDistribution({ median, p95, max }, count, lowMean, highMean = lowMean) {
+  assert.ok(Number.isFinite(max) && within(p95, max) && within(median, p95))
+  if (lowMean === undefined) return
+  // For 120 frames and 10,000 dispatches the nearest ranks split the
+  // observations into 50%, 45% and 5%. Allow for rounded milliseconds.
+  assert.ok(lowMean <= 0.5 * median + 0.45 * p95 + 0.05 * max + 0.001)
+  assert.ok(highMean >= 0.45 * median + 0.05 * p95 + max / count - 0.001)
+}
+
 // Independent of the stored 'passed' flags. A partial run may help investigate
 // a problem locally, but it cannot become a release baseline.
 export function checkBaseline(report) {
   assert.equal(report.mode, 'full')
+  timestamp(report.recordedAt)
+  assert.equal(report.environment.deviceClass, 'desktop')
+  assert.equal(report.environment.headless, true)
+  assert.deepEqual(report.environment.viewport, [900, 600])
   assert.deepEqual(
     report.compatibility.map((r) => r.engine),
     ['chromium', 'firefox', 'webkit'],
@@ -27,7 +48,7 @@ export function checkBaseline(report) {
     assert.equal(row.rounds.length, 5)
     assert.equal(row.samples, row.hz * 400 * row.rounds.length)
     assert.equal(row.movesPerSecond, [...row.rounds].sort((a, b) => a - b)[2])
-    assert.ok(row.rounds.every((n) => Number.isFinite(n) && n > 0))
+    assert.ok(row.rounds.every((n) => Number.isSafeInteger(n) && n > 0))
   }
   const diff = (key) => memory.samples.at(-1)[key] - memory.samples[0][key]
   assert.equal(memory.cycles, 15000)
@@ -52,6 +73,13 @@ export function checkBaseline(report) {
   for (const m of observations) {
     assert.equal(m.steps, 120)
     assert.equal(m.trustedSamples, 120)
+    assert.ok(Number.isFinite(m.mountMs) && m.mountMs >= 0)
+    checkDistribution(m.timeToBubbleMs)
+    checkDistribution(m.captureToBubbleMs)
+    if (m.scenario !== 'react') {
+      assert.equal(m.additionalRenders, 0)
+      assert.equal(m.updates, 0)
+    }
   }
   const controls = ['blank', 'native', 'drag']
   assert.deepEqual(
@@ -62,11 +90,29 @@ export function checkBaseline(report) {
     bursts.map((b) => b.scenario),
     controls,
   )
+  const lateThreshold = frames[0].intervalMs.median * 1.5
   for (const frame of frames) {
     assert.equal(frame.intervals, 120)
     assert.ok(Number.isInteger(frame.lateIntervals) && within(frame.lateIntervals, frame.intervals))
     assert.ok(Number.isFinite(frame.hz) && frame.hz > 0)
+    // The report rounds Hz to two decimals before we recover mean frame time.
+    checkDistribution(
+      frame.intervalMs,
+      frame.intervals,
+      1000 / (frame.hz + 0.005),
+      1000 / (frame.hz - 0.005),
+    )
+    const onTime = frame.intervals - frame.lateIntervals
+    for (const [rank, key] of [
+      [60, 'median'],
+      [114, 'p95'],
+      [120, 'max'],
+    ]) {
+      const time = frame.intervalMs[key]
+      assert.ok(rank <= onTime ? time <= lateThreshold + 0.001 : time >= lateThreshold - 0.001)
+    }
   }
+  for (const burst of bursts) checkDistribution(burst.dispatchMs, burst.samples, burst.meanMs)
   const budgets = {
     coreThroughput: report.simulated.every((r) => r.movesPerSecond >= 12000),
     position:

@@ -22,6 +22,36 @@ if (existsSync('reports/soak.json') || process.env.CHECK_SOAK_REPORT === '1') {
   test('full evidence spans two hours on a single Chrome page', async () =>
     verifySoak(JSON.parse(await readFile('reports/soak.json', 'utf8')), true))
 
+  test('soak timing agrees with cycle deadlines, maximum start gap and both clocks', async () => {
+    const report = JSON.parse(await readFile('reports/soak.json', 'utf8'))
+    const delayed = structuredClone(report)
+    delayed.samples[1].elapsedMs += 200
+    await verifySoak(delayed, true)
+    for (const change of [
+      (p) => (p.maxGapMs = 1),
+      (p) => (p.samples[1].elapsedMs = 599999),
+      (p) => (p.samples[1].elapsedMs = 299999),
+      (p) => (p.baseline.cycles = 123),
+      (p) => (p.disposed.cycles = 0),
+      (p) => (p.disposed.control.documents = null),
+      (p) => (p.wallMs = String(p.wallMs)),
+      (p) => (p.elapsedMs = String(p.elapsedMs)),
+      (p) => {
+        p.wallMs += 20000
+        p.finishedAt = new Date(Date.parse(p.finishedAt) + 20000).toISOString()
+      },
+      (p) => {
+        p.wallMs += 300000
+        p.elapsedMs += 300000
+        p.finishedAt = new Date(Date.parse(p.finishedAt) + 300000).toISOString()
+      },
+    ]) {
+      const copy = structuredClone(report)
+      change(copy)
+      await assert.rejects(verifySoak(copy, true), change.toString())
+    }
+  })
+
   test('stored soak evidence rejects a stopped clock, a different bundle and self-reported heap failure', async () => {
     const report = JSON.parse(await readFile('reports/soak.json', 'utf8'))
     await verifySoak(report, true)

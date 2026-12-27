@@ -173,6 +173,9 @@ test('baseline and soak reports must match the current sources and comparison en
   const { environment } = read('scale')
   await verifyStandalone(performance, soak, environment)
   for (const change of [
+    (p) => (p.recordedAt = null),
+    (p) => (p.environment.viewport = [1, 2]),
+    (p) => (p.chrome.mouse[2].captureToBubbleMs = { median: 100, p95: 0.1, max: null }),
     (p) => (p.sourceDigest = '0'.repeat(64)),
     (p) => (p.environment.arch = 'different-arch'),
     (p) => {
@@ -181,6 +184,8 @@ test('baseline and soak reports must match the current sources and comparison en
       p.compatibility[0].version = '1.0.0'
     },
     (_, s) => (s.environment.node = 'v0.1.0'),
+    (_, s) => (s.baseline.cycles = 123),
+    (_, s) => (s.disposed.cycles = 0),
     (_, s) => (s.environment.chrome = '1.0.0'),
     (_, s) => (s.sourceDigest = '0'.repeat(64)),
     (_, s) => s.samples.pop(),
