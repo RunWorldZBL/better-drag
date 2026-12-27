@@ -25,15 +25,29 @@ export interface GestureBinding {
 // away from the first (innermost) binding that accepted the press.
 const captured = new WeakSet<PointerEvent>()
 
-type Route = number | 'session'
-
 // Each press and interruptible session gets its own token, even when the
 // pointer ID and the binding are the same. An old token is never revived.
+interface Scope {
+  ending: Event[]
+  stop: (reason?: string, destroy?: boolean) => void
+  has: (id: number) => boolean
+}
 interface Recipient {
   order: number
-  handle: ((event: Event) => void) | undefined
+  active:
+    | {
+        scope: Scope
+        handle: (event: Event) => void
+        onLoss: (event: Event) => void
+      }
+    | undefined
 }
 
+function mark(scope: Scope, event: Event) {
+  scope.ending = scope.ending.filter((e) => e.eventPhase)
+  scope.ending.push(event)
+}
+const interruptTypes = ['blur', 'pagehide', 'keydown', 'visibilitychange']
 // WindowProxy identity survives iframe navigation, but its listeners do not.
 const routesByDocument = new WeakMap<Document, ReturnType<typeof createRoutes>>()
 
@@ -42,62 +56,95 @@ const routesByDocument = new WeakMap<Document, ReturnType<typeof createRoutes>>(
 const eagerListeners = 4
 
 function createRoutes(doc: Document, view: Window & typeof globalThis) {
-  const routes = new Map<Route, Recipient[]>()
+  const routes = new Map<number, Set<Recipient>>()
+  const snapshots = new Map<number, Recipient[]>()
+  // A binding can accept several contacts in quick succession. Sort a route
+  // only when an event first needs it, then reuse it until membership changes.
+  function snapshot(id: number) {
+    const cached = snapshots.get(id)
+    if (cached) return cached
+    const group = routes.get(id)
+    if (!group) return
+    const route: Recipient[] = []
+    for (const entry of [...group].sort((a, b) => a.order - b.order)) {
+      const position = Math.min(entry.order, eagerListeners - 1)
+      route[Math.max(position, route.length)] = entry
+    }
+    snapshots.set(id, route)
+    return route
+  }
   const pending = new WeakMap<Event, Recipient[]>()
-  const listeners: AbortController[] = []
+  let capacity = 0
+  const shared = new view.AbortController()
+  let extra: AbortController | undefined
   let next = 0
-  // Native callbacks preserve error reporting, propagation and microtask checkpoints.
-  // Every listener sees the same route even when a prior callback starts a new press.
+  // Interruptions are delivered by native listeners on active sessions.
+  // Record the previous generation before any cancellation callbacks run.
+  const active = new Set<Scope>()
+  function prepare(event: Event) {
+    if (
+      (event.type === 'keydown' && (event as KeyboardEvent).key !== 'Escape') ||
+      (event.type === 'visibilitychange' && !doc.hidden) ||
+      (event.type === 'blur' && event.target !== view && !event.bubbles)
+    )
+      return
+    for (const scope of active) mark(scope, event)
+  }
+  for (const type of interruptTypes) {
+    const target = type === 'visibilitychange' ? doc : view
+    target.addEventListener(type, prepare, { signal: shared.signal })
+  }
+  // The browser dispatches a separate callback per occupied position, with
+  // its own microtask checkpoint, exception and propagation rules.
   function grow(size: number) {
-    while (listeners.length < size) {
-      const index = listeners.length
+    while (capacity < size) {
+      const index = capacity++
       const dispatch = (event: Event) => {
         if (index === 0) {
-          const route = routes.get(
-            event.type.startsWith('pointer') ? (event as PointerEvent).pointerId : 'session',
-          )
-          if (route) pending.set(event, route)
-          else pending.delete(event)
+          const route = snapshot((event as PointerEvent).pointerId)
+          if (route) {
+            pending.set(event, route)
+            if (event.type !== 'pointermove') {
+              for (const receiver of route) if (receiver?.active) mark(receiver.active.scope, event)
+            }
+          } else pending.delete(event)
         }
-        pending.get(event)?.[index]?.handle?.(event)
+        pending.get(event)?.[index]?.active?.handle(event)
       }
-      const listener = new view.AbortController()
-      listeners.push(listener)
-      const { signal } = listener
+      if (index >= eagerListeners && !extra) extra = new view.AbortController()
+      const { signal } = extra ?? shared
       for (const type of ['pointermove', 'pointerup', 'pointercancel'])
         view.addEventListener(type, dispatch, { capture: true, signal })
-      for (const type of ['blur', 'pagehide', 'keydown'])
-        view.addEventListener(type, dispatch, { signal })
-      doc.addEventListener('visibilitychange', dispatch, { signal })
     }
   }
   function trim(size: number) {
-    while (listeners.length > size) listeners.pop()?.abort()
+    if (size === 0) shared.abort()
+    extra?.abort()
+    extra = undefined
+    capacity = Math.min(size, capacity)
   }
   return {
     count: 0,
+    active,
     register() {
       const order = next++
       if (order < eagerListeners) grow(order + 1)
       return order
     },
-    add(id: Route, contact: Recipient) {
-      // Presses bubble from inside out, but active contacts follow original binding order.
-      const active = routes.get(id)?.filter((entry) => entry.handle) ?? []
-      active.push(contact)
-      active.sort((a, b) => a.order - b.order)
-      const route: Recipient[] = []
-      for (const entry of active) {
-        const position = Math.min(entry.order, eagerListeners - 1)
-        route[Math.max(position, route.length)] = entry
-      }
-      grow(route.length)
-      routes.set(id, route)
+    add(id: number, contact: Recipient) {
+      const group = routes.get(id) ?? new Set<Recipient>()
+      group.add(contact)
+      routes.set(id, group)
+      snapshots.delete(id)
+      grow(Math.min(next, group.size + eagerListeners - 1))
     },
-    remove(id: Route, contact: Recipient) {
-      // Invalidate this press even in a dispatch already in progress.
-      contact.handle = undefined
-      if (routes.get(id)?.some((entry) => entry.handle)) return
+    remove(id: number, contact: Recipient) {
+      // An event already being delivered keeps its own snapshot.
+      contact.active = undefined
+      snapshots.delete(id)
+      const group = routes.get(id)
+      group?.delete(contact)
+      if (group?.size) return
       routes.delete(id)
       if (!routes.size) trim(eagerListeners)
     },
@@ -111,178 +158,246 @@ function createRoutes(doc: Document, view: Window & typeof globalThis) {
 /** Bind pointer and optional wheel recognition to an element. */
 export function gestures(element: Element, options: WebGestureOptions = {}): GestureBinding {
   const doc = element.ownerDocument
+  if (!doc.defaultView) throw new Error('Expected a document with a window')
   const view = doc.defaultView
-  if (!view) throw new Error('Expected a document with a window')
   const abort = new view.AbortController()
   const { signal } = abort
-  const contacts = new Map<number, Recipient & { onLoss: (event: Event) => void }>()
-  let timer: number | undefined
-  let box: GestureRect | undefined
-  const readBounds = () => box ?? element.getBoundingClientRect()
-  const clock = () => view.performance.now()
-  const {
-    controller: model,
-    interrupt,
-    hasIndependent,
-  } = createEngine({
-    ...options,
-    bounds:
-      options.bounds ??
-      (() => {
-        const rect = readBounds()
-        return options.local ? { x: 0, y: 0, width: rect.width, height: rect.height } : rect
-      }),
-  })
+  const sessions = new Set<Scope>()
+  let current = createScope()
   const routes = routesByDocument.get(doc) ?? createRoutes(doc, view)
   routesByDocument.set(doc, routes)
   const order = routes.register()
-  let session: Recipient | undefined
-  let processing = 0
-  function handle(event: Event) {
-    const e = event as PointerEvent
-    if (e.type === 'pointercancel') lost(e.pointerId, 'pointercancel')
-    else pointer(e, e.type === 'pointerup' ? 'up' : 'move')
-  }
-  function onInterrupt(e: Event) {
-    if (e.type === 'keydown') {
-      if ((e as KeyboardEvent).key === 'Escape') cancel('escape')
-    } else if (e.type === 'visibilitychange') {
-      if (doc.hidden) cancel('hidden')
-    } else cancel(e.type)
-  }
-  function watch() {
-    if (session || signal.aborted) return
-    session = { order, handle: onInterrupt }
-    routes.add('session', session)
-  }
-  function unwatch() {
-    if (session) routes.remove('session', session)
-    session = undefined
-  }
-  // Nested input may still create a double-tap deadline when the queue drains.
-  function retireIfIdle() {
-    if (!processing && !contacts.size && timer === undefined) unwatch()
-  }
   routes.count++
-  function position(e: MouseEvent) {
-    const rect = options.local ? readBounds() : undefined
-    return { x: e.clientX - (rect?.x ?? 0), y: e.clientY - (rect?.y ?? 0) }
+  // Another binding may start a press while this binding is still waiting
+  // for its native interruption callback. Keep the two recognizers separate.
+  function closing(scope: Scope, id?: number) {
+    return scope.ending.some(
+      (e) => e.eventPhase && (e.type !== 'pointerup' || (e as PointerEvent).pointerId === id),
+    )
   }
-  function release(id: number) {
-    const contact = contacts.get(id)
-    if (!contact) return
-    contacts.delete(id)
-    element.removeEventListener('lostpointercapture', contact.onLoss)
-    routes.remove(id, contact)
-    if (element.hasPointerCapture(id)) element.releasePointerCapture(id)
-    if (!contacts.size) {
-      box = undefined
-      retireIfIdle()
+  function input(id?: number) {
+    if (closing(current, id)) current = createScope()
+    return current
+  }
+  function stop(reason?: string, destroy = false, event?: Event) {
+    let failed = false
+    let cause: unknown
+    for (const scope of [...sessions]) {
+      if (event && !scope.ending.includes(event)) continue
+      try {
+        scope.stop(reason, destroy)
+      } catch (error) {
+        if (!failed) cause = error
+        failed = true
+      }
     }
-  }
-  function clear() {
-    unwatch()
-    view?.clearTimeout(timer)
-    timer = undefined
-    for (const id of contacts.keys()) release(id)
-  }
-  function run(action: () => void) {
-    processing++
-    try {
-      watch()
-      action()
-      view?.clearTimeout(timer)
-      timer = undefined
-      const time = model.nextDeadline()
-      if (!signal.aborted && time !== undefined)
-        timer = view?.setTimeout(
-          () => run(() => model.advance(clock())),
-          Math.max(0, time - clock()),
-        )
-    } catch (error) {
-      clear()
-      throw error
-    } finally {
-      processing--
-      retireIfIdle()
-    }
+    if (failed) throw cause
   }
   function cancel(reason?: string) {
-    clear()
-    model.cancel(reason)
-  }
-  function lost(id: number, reason: string) {
-    if (!contacts.has(id)) return
-    if (hasIndependent) release(id)
-    else clear()
-    run(() => interrupt(id, reason, clock()))
+    stop(reason)
   }
   function destroy() {
     if (signal.aborted) return
     abort.abort()
-    routes.count--
-    if (routes.count === 0) routes.dispose()
-    clear()
-    model.destroy()
+    if (--routes.count === 0) routes.dispose()
+    stop(undefined, true)
   }
-  function pointer(e: PointerEvent, type: ContactInput['type']) {
-    const id = e.pointerId
-    const active = contacts.get(id)
-    if (type === 'down') {
-      if (active || !(options.accept?.(e) ?? e.button === 0)) return
-      // accept() can synchronously destroy this binding or start the same ID.
-      if (signal.aborted || contacts.has(id)) return
-      if (!contacts.size) {
-        const rect = element.getBoundingClientRect()
-        // A host measurement can also reenter the binding.
-        if (signal.aborted || contacts.has(id)) return
-        if (!contacts.size) box = rect
-      }
-      watch()
-      // Install on the press so a new press cannot see a capture loss
-      // already being delivered to another binding of the same element.
-      const onLoss = (event: Event) => {
-        if (event.target === element && (event as PointerEvent).pointerId === id)
-          lost(id, 'lostcapture')
-      }
-      const contact = { order, handle, onLoss }
-      element.addEventListener('lostpointercapture', onLoss)
-      contacts.set(id, contact)
-      routes.add(id, contact)
-      // Window listeners also handle hosts where pointer capture is unavailable.
-      if (!captured.has(e)) {
-        try {
-          element.setPointerCapture(id)
-          captured.add(e)
-        } catch {}
-      }
-    } else if (!active) return
-    run(() => model.input({ type, id, time: clock(), ...position(e), pointerType: e.pointerType }))
-    if (type === 'up' && contacts.get(id) === active) release(id)
+  function onInterrupt(e: Event) {
+    if (sessions.size)
+      stop(
+        e.type === 'keydown' ? 'escape' : e.type === 'visibilitychange' ? 'hidden' : e.type,
+        false,
+        e,
+      )
   }
-  element.addEventListener('pointerdown', (e) => pointer(e as PointerEvent, 'down'), { signal })
+  for (const type of interruptTypes) {
+    const target = type === 'visibilitychange' ? doc : view
+    target.addEventListener(type, onInterrupt, { signal })
+  }
+  element.addEventListener(
+    'lostpointercapture',
+    (e) => {
+      if (e.target === element)
+        for (const scope of sessions) if (scope.has((e as PointerEvent).pointerId)) mark(scope, e)
+    },
+    { capture: true, signal },
+  )
+  element.addEventListener(
+    'pointerdown',
+    (raw) => {
+      const e = raw as PointerEvent
+      const id = e.pointerId
+      for (const scope of sessions) if (scope.has(id) && !closing(scope, id)) return
+      if (!(options.accept?.(e) ?? e.button === 0) || signal.aborted) return
+      input(id).pointer(e, 'down')
+    },
+    { signal },
+  )
   if (options.recognizers?.some((r) => (typeof r === 'string' ? r : r.name) === 'wheel')) {
     element.addEventListener(
       'wheel',
       (raw) => {
         const e = raw as WheelEvent
-        const line = e.deltaMode === 1 ? (options.lineHeight ?? 16) : 1
-        const deltaX = e.deltaX * (e.deltaMode === 2 ? view.innerWidth : line)
-        const deltaY = e.deltaY * (e.deltaMode === 2 ? view.innerHeight : line)
-        if (options.preventWheel && e.cancelable) e.preventDefault()
-        run(() =>
-          model.input({
-            type: 'wheel',
-            time: clock(),
-            ...position(e),
-            deltaX,
-            deltaY,
-            ctrlKey: e.ctrlKey,
-          }),
-        )
+        input().wheel(e)
       },
       { signal, passive: !options.preventWheel },
     )
   }
   return { cancel, destroy }
+
+  function createScope() {
+    const contacts = new Map<number, Recipient>()
+    let timer: number | undefined
+    let box: GestureRect | undefined
+    const readBounds = () => box ?? element.getBoundingClientRect()
+    const clock = () => view.performance.now()
+    const {
+      controller: model,
+      interrupt,
+      hasIndependent,
+    } = createEngine({
+      ...options,
+      bounds:
+        options.bounds ??
+        (() => {
+          const rect = readBounds()
+          return options.local ? { x: 0, y: 0, width: rect.width, height: rect.height } : rect
+        }),
+    })
+    let processing = 0
+    function handle(event: Event) {
+      const e = event as PointerEvent
+      if (scope !== current && current.has(e.pointerId) && !scope.ending.includes(e)) return
+      if (e.type === 'pointercancel') lost(e.pointerId, 'pointercancel')
+      else pointer(e, e.type === 'pointerup' ? 'up' : 'move')
+    }
+    function watch() {
+      if (!signal.aborted && !sessions.has(scope)) {
+        sessions.add(scope)
+        routes.active.add(scope)
+      }
+    }
+    function unwatch() {
+      sessions.delete(scope)
+      scope.ending.length = 0
+      routes.active.delete(scope)
+    }
+    // Nested input may still create a double-tap deadline when the queue drains.
+    function retireIfIdle() {
+      if (!processing && !contacts.size && timer === undefined) unwatch()
+    }
+    function position(e: MouseEvent) {
+      const rect = options.local ? readBounds() : undefined
+      return { x: e.clientX - (rect?.x ?? 0), y: e.clientY - (rect?.y ?? 0) }
+    }
+    function release(id: number) {
+      const contact = contacts.get(id)
+      if (!contact?.active) return
+      contacts.delete(id)
+      element.removeEventListener('lostpointercapture', contact.active.onLoss)
+      routes.remove(id, contact)
+      if (!current.has(id) && element.hasPointerCapture(id)) element.releasePointerCapture(id)
+      if (!contacts.size) {
+        box = undefined
+        retireIfIdle()
+      }
+    }
+    function clear() {
+      unwatch()
+      view.clearTimeout(timer)
+      timer = undefined
+      for (const id of contacts.keys()) release(id)
+    }
+    function run(action: () => void) {
+      processing++
+      try {
+        watch()
+        action()
+        view.clearTimeout(timer)
+        timer = undefined
+        const time = model.nextDeadline()
+        if (!signal.aborted && time !== undefined)
+          timer = view.setTimeout(
+            () => run(() => model.advance(clock())),
+            Math.max(0, time - clock()),
+          )
+      } catch (error) {
+        clear()
+        throw error
+      } finally {
+        processing--
+        retireIfIdle()
+      }
+    }
+    function cancel(reason?: string, destroy = false) {
+      clear()
+      if (destroy) model.destroy()
+      else model.cancel(reason)
+    }
+    function lost(id: number, reason: string) {
+      if (!contacts.has(id)) return
+      if (hasIndependent) release(id)
+      else clear()
+      run(() => interrupt(id, reason, clock()))
+    }
+    function pointer(e: PointerEvent, type: ContactInput['type']) {
+      const id = e.pointerId
+      const active = contacts.get(id)
+      if (type === 'down') {
+        if (active) return
+        if (!contacts.size) {
+          const rect = element.getBoundingClientRect()
+          // A host measurement can also reenter the binding.
+          if (signal.aborted || contacts.has(id)) return
+          if (!contacts.size) box = rect
+        }
+        watch()
+        // Install on the press so a new press cannot see a capture loss
+        // already being delivered to another binding of the same element.
+        const onLoss = (event: Event) => {
+          if (event.target === element && (event as PointerEvent).pointerId === id)
+            lost(id, 'lostcapture')
+        }
+        const contact = { order, active: { scope, handle, onLoss } }
+        element.addEventListener('lostpointercapture', onLoss)
+        contacts.set(id, contact)
+        routes.add(id, contact)
+        // Window listeners also handle hosts where pointer capture is unavailable.
+        if (!captured.has(e)) {
+          try {
+            element.setPointerCapture(id)
+            captured.add(e)
+          } catch {}
+        }
+      } else if (!active) return
+      run(() =>
+        model.input({ type, id, time: clock(), ...position(e), pointerType: e.pointerType }),
+      )
+      if (type === 'up' && contacts.get(id) === active) release(id)
+    }
+    function wheel(e: WheelEvent) {
+      const line = e.deltaMode === 1 ? (options.lineHeight ?? 16) : 1
+      const deltaX = e.deltaX * (e.deltaMode === 2 ? view.innerWidth : line)
+      const deltaY = e.deltaY * (e.deltaMode === 2 ? view.innerHeight : line)
+      if (options.preventWheel && e.cancelable) e.preventDefault()
+      run(() =>
+        model.input({
+          type: 'wheel',
+          time: clock(),
+          ...position(e),
+          deltaX,
+          deltaY,
+          ctrlKey: e.ctrlKey,
+        }),
+      )
+    }
+    const scope = {
+      ending: [] as Event[],
+      stop: cancel,
+      pointer,
+      wheel,
+      has: (id: number) => contacts.has(id),
+    }
+    return scope
+  }
 }
