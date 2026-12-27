@@ -19,7 +19,7 @@ export function keyboardGap(
   zone: Entry,
   info: DragInfo,
   count: number,
-  rects: DOMRect[],
+  children: HTMLElement[],
   key: string,
   at: number,
 ) {
@@ -30,7 +30,8 @@ export function keyboardGap(
   const skip = new Set(zone.el === info.from && !info.copy ? info.indices : [])
   let step = 1
   if (zone.opts.layout === 'grid' && (key === 'ArrowUp' || key === 'ArrowDown')) {
-    const next = rects.findIndex((r) => r.top > (rects[0]?.top ?? 0))
+    const top = children[0]?.getBoundingClientRect().top ?? 0
+    const next = children.findIndex((row, i) => i > 0 && row.getBoundingClientRect().top > top)
     if (next > 0) step = next
   }
   let index = at
