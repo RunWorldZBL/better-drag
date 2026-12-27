@@ -94,3 +94,34 @@ export async function verifyInterrupts(page) {
     assert.deepEqual(result, ['start', reason, 'replace', 'start', 'end'], reason)
   }
 }
+
+// The same element can be reused by another binding while capture is being lost.
+export async function verifyCaptureLoss(page) {
+  const trace = await page.evaluate(() => {
+    const { gestures, send } = window
+    const pad = document.createElement('div')
+    const calls = []
+    const a = gestures(pad, {
+      recognizers: ['multi'],
+      accept: (e) => e.clientX < 50,
+      onGesture: (e) => {
+        if (e.phase === 'cancel') {
+          calls.push(e.reason)
+          send(pad, 'down', 100)
+        }
+      },
+    })
+    const b = gestures(pad, {
+      recognizers: ['multi'],
+      accept: (e) => e.clientX >= 50,
+      onGesture: (e) => calls.push(e.reason ?? e.phase),
+    })
+    send(pad, 'down', 10)
+    pad.dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 501, bubbles: true }))
+    send(document.body, 'up', 120)
+    a.destroy()
+    b.destroy()
+    return calls
+  })
+  assert.deepEqual(trace, ['lostcapture', 'start', 'end'])
+}
