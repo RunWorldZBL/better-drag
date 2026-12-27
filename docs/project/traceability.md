@@ -56,7 +56,7 @@
 
 ## Q34 性能验收补充
 
-[规模基线](https://github.com/RunWorldZBL/better-drag/issues/53) · [手势](https://github.com/RunWorldZBL/better-drag/issues/54) · [排序](https://github.com/RunWorldZBL/better-drag/issues/55) · [实屏](https://github.com/RunWorldZBL/better-drag/issues/56) · [开源与复杂负载对照](https://github.com/RunWorldZBL/better-drag/issues/57) · [长期驻留与版本](https://github.com/RunWorldZBL/better-drag/issues/58) · [回归检查](https://github.com/RunWorldZBL/better-drag/issues/59) · [官网对照](https://github.com/RunWorldZBL/better-drag-docs/issues/55) · [读者本机测试](https://github.com/RunWorldZBL/better-drag-docs/issues/56)
+[规模基线](https://github.com/RunWorldZBL/better-drag/issues/53) · [手势](https://github.com/RunWorldZBL/better-drag/issues/54) · [排序](https://github.com/RunWorldZBL/better-drag/issues/55) · [候选行收集](https://github.com/RunWorldZBL/better-drag/issues/64) · [实屏](https://github.com/RunWorldZBL/better-drag/issues/56) · [开源与复杂负载对照](https://github.com/RunWorldZBL/better-drag/issues/57) · [长期驻留与版本](https://github.com/RunWorldZBL/better-drag/issues/58) · [回归检查](https://github.com/RunWorldZBL/better-drag/issues/59) · [官网对照](https://github.com/RunWorldZBL/better-drag-docs/issues/55) · [读者本机测试](https://github.com/RunWorldZBL/better-drag-docs/issues/56)
 
 [Q34 验收票](https://github.com/RunWorldZBL/better-drag/issues/44)保留此前的逻辑采样、真机边界和新一轮验证。浏览器回调、原生屏幕回调、鼠标自动化和用户手感分别记录。参见[复跑说明](../performance.md)。
 
