@@ -235,6 +235,61 @@ export async function regressions({
       assert.equal(await order(), 'BCAD')
       await clean()
     })
+  const redirectedTree = async (index) => {
+    await fresh(
+      '<section id="a"><div data-depth="0">A</div><div data-depth="1">B</div><div data-depth="0">C</div></section>',
+    )
+    await page.evaluate((index) => {
+      const { sortable, log } = window.dnd
+      sortable(document.querySelector('#a'), {
+        layout: 'tree',
+        accept(drop) {
+          drop.index = index
+          return true
+        },
+        onMove(_, drop) {
+          const line = document.querySelector('[data-bd-placeholder]')
+          log.push(drop ? [drop.index, drop.depth, line.getBoundingClientRect().left] : null)
+        },
+        onDrop: (drop) => log.push([drop.index, drop.depth]),
+        onCancel: (event) => log.push(event.reason),
+      })
+    }, index)
+  }
+  await check(
+    'redirecting an indented tree item to the first gap restores root depth',
+    async () => {
+      await redirectedTree(0)
+      await page.locator('#a>div').last().focus()
+      await key('Enter')
+      await key('ArrowRight')
+      await key('Enter')
+      assert.deepEqual(await trace(), [
+        [0, 0, 20],
+        [0, 0, 20],
+        [0, 0],
+      ])
+      assert.equal(await order(), 'CAB')
+      assert.deepEqual(
+        await page.locator('#a>div').evaluateAll((rows) => rows.map((row) => row.dataset.depth)),
+        ['0', '0', '1'],
+      )
+      await clean()
+    },
+  )
+  for (const index of [1, -1, 1.5, 4])
+    await check(
+      `reject a redirected gap inside the moving branch or outside the tree: ${index}`,
+      async () => {
+        await redirectedTree(index)
+        await down()
+        await page.mouse.move(60, 130)
+        await up()
+        assert.deepEqual(await trace(), [null, null, 'rejected'])
+        assert.equal(await order(), 'ABC')
+        await clean()
+      },
+    )
   for (const hook of ['count', 'index', 'selected', 'canDrag']) {
     await check(`throwing ${hook} releases the document`, async () => {
       await fresh(rows)
