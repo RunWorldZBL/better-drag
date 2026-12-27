@@ -164,3 +164,29 @@ test('a fast pan cannot hide stalled mounting or disposal across four paired rou
     }
   }
 })
+
+test('baseline and soak reports must match the current sources and comparison environment', async () => {
+  const { verifyStandalone } = await import('../../tools/performance/evidence.mjs')
+  const read = (name) => JSON.parse(readFileSync(`reports/${name}.json`, 'utf8'))
+  const performance = read('performance')
+  const soak = read('soak')
+  const { environment } = read('scale')
+  await verifyStandalone(performance, soak, environment)
+  for (const change of [
+    (p) => (p.sourceDigest = '0'.repeat(64)),
+    (p) => (p.environment.arch = 'different-arch'),
+    (p) => {
+      p.environment.chrome = p.chrome.version
+      p.chrome.version = '1.0.0'
+      p.compatibility[0].version = '1.0.0'
+    },
+    (_, s) => (s.environment.node = 'v0.1.0'),
+    (_, s) => (s.environment.chrome = '1.0.0'),
+    (_, s) => (s.sourceDigest = '0'.repeat(64)),
+    (_, s) => s.samples.pop(),
+  ]) {
+    const [p, s] = structuredClone([performance, soak])
+    change(p, s)
+    await assert.rejects(verifyStandalone(p, s, environment))
+  }
+})
