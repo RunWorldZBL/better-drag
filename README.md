@@ -8,7 +8,7 @@
   <a href="README.zh-CN.md">简体中文</a>
 </p>
 
-**Your interface just learned to fly.** Fling a photo across the screen. Catch it in midair. Put a second finger down and twist. You get to decide how the photo glides, where it snaps, and what happens when you let go.
+**Your interface just learned to fly.** Fling a tile across the screen. Catch it in midair. Then try pinching and twisting a poster. You decide how things glide, where they snap, and what happens when you let go.
 
 Better Drag is a headless TypeScript library for Web, React and React Native. Start with `drag(tile)`. The core weighs **5,310 B gzipped**, with **zero runtime dependencies** and **zero telemetry**. [MIT licensed](LICENSE).
 
@@ -84,10 +84,10 @@ The optional preview queue can flush a single control on release while other con
 | Playground | Try this |
 | --- | --- |
 | [Nested panel](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/nested/) | Pull the panel to its limit. Pass the remaining travel to the list, or require another press. |
-| [Multi-select board](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/board/) | Move several cards across columns. Drag the grip to sort and swipe the title to scroll. |
-| [Photo controls](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/photo/) | Move a photo and watch the rulers and position readout follow. |
+| [Multi-select board](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/board/?gripOnly=true&capacity=6) | Select three cards, then drag a six-dot handle to move the whole group. |
+| [Photo controls](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/photo/) | Drag the spot of light, then slide the rulers to change exposure and warmth. |
 | [Virtual list](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/virtual/) | Render a small window of rows while targeting positions in the whole list. |
-| [Async preview](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/preview/) | Release one slider to flush its work while another keeps waiting. |
+| [Async preview](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/preview/?compareKeys=true&flushOnRelease=true&debounce=500&latency=120) | Let go of the slider. Preview A starts immediately while B waits for the debounce timer. |
 
 **[All 27 interactive examples →](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/examples/)**　Tune a gesture on your phone, check the curves and copy the code.
 
