@@ -49,6 +49,13 @@ export function createPreview(drag: DragInfo, options: SortableOptions, rect: Dr
   return overlay(node, rect, 'data-bd-preview')
 }
 
+// Updating fixed coordinates on a transitioning node would animate the marker
+// behind the pointer. Preserve the host's CSS and mount a new marker instead.
+export function canReuseMarker(node: HTMLElement) {
+  const style = node.ownerDocument.defaultView?.getComputedStyle(node)
+  return style?.transitionDuration === '0s' && style.transitionDelay === '0s'
+}
+
 export function marker(proposal: Proposal, reusable?: HTMLElement) {
   const { drop, zone } = proposal
   const options = zone.opts
