@@ -1,4 +1,12 @@
-# 开发预览变更
+# 版本记录
+
+## 1.0.0
+
+首个稳定版本。使用 `npm install better-drag` 安装。需要固定版本时使用 `npm install better-drag@1.0.0`。使用开发压缩包的应用可移除旧的本地依赖引用，安装正式包，再提交最新依赖锁。原有导入、选项、样式和默认手感不变。
+
+- 12 个入口覆盖核心、Web、React、React Native、手势、排序、异步预览和调试。核心保持零运行时依赖，React 与 React Native 为各自适配器的可选同级依赖。
+- 此版沿用 [dev.4 的代码](https://github.com/RunWorldZBL/better-drag/commit/bbc750a49a5e5b1abfa0b5c9f56e50921c086c50)。[实测](performance.md)仍按 dev.3 和 dev.4 标注，避免把历史测量误解为新一轮提速。完整站保留历史归档。
+- [验收范围](verification.md)说明了模拟器、设备和语言审核的边界。发布前的项目验收记录见 [#45](https://github.com/RunWorldZBL/better-drag/issues/45)。
 
 ## 1.0.0-dev.4
 
