@@ -206,11 +206,65 @@ try {
   })
   await page.mouse.click(50, 50)
   assert.equal(await page.evaluate(() => window.heldAfterDestroy), false)
+  // A native input, unlike a synthetic dispatch from JS, runs microtasks between
+  // DOM callbacks. The parent may therefore unbind the child before its first move.
+  for (const idle of [0, 100]) {
+    await page.evaluate((idle) => {
+      const { gestures } = window
+      const pad = document.querySelector('main')
+      const child = document.createElement('section')
+      child.style.height = '100%'
+      pad.append(child)
+      const others = Array.from({ length: idle }, () => gestures(document.createElement('div')))
+      const trace = []
+      const record = (name) => (e) => trace.push(`${name} ${e.phase}`)
+      const parent = gestures(pad, {
+        onGesture(e) {
+          trace.push(`parent ${e.phase}`)
+          if (e.phase === 'start' && !replacement)
+            queueMicrotask(() => {
+              second.destroy()
+              replacement = gestures(child, { onGesture: record('replacement') })
+            })
+        },
+      })
+      let replacement
+      const second = gestures(child, { onGesture: record('child') })
+      const third = gestures(document.body, { onGesture: record('third') })
+      window.finishNested = () => {
+        for (const binding of [second, parent, third, replacement, ...others]) binding.destroy()
+        child.remove()
+        return trace
+      }
+    }, idle)
+    for (let i = 0; i < 2; i++) {
+      await page.mouse.move(50, 50)
+      await page.mouse.down()
+      await page.mouse.move(90, 50)
+      await page.mouse.up()
+    }
+    assert.deepEqual(await page.evaluate(() => window.finishNested()), [
+      'parent start',
+      'third start',
+      'parent end',
+      'third end',
+      'parent start',
+      'third start',
+      'replacement start',
+      'parent end',
+      'third end',
+      'replacement end',
+    ])
+  }
   const ordering = await page.evaluate(() => {
     const { gestures, send } = window
     const pad = document.querySelector('main')
     const trace = []
-    const observe = () => trace.push('observer')
+    let block = true
+    const observe = (event) => {
+      trace.push('observer')
+      if (block) event.stopImmediatePropagation()
+    }
     const record = (name) => (e) => {
       if (e.source === 'move') trace.push(name)
     }
@@ -233,6 +287,8 @@ try {
       send(document.body, 'up', 10)
     }
     drag()
+    block = false
+    drag()
     first.destroy()
     first.destroy()
     drag()
@@ -245,10 +301,12 @@ try {
   })
   assert.deepEqual(ordering, [
     'first',
-    'second',
+    'observer',
+    'first',
     'observer',
     'second',
     'observer',
+    'second',
     'observer',
     'third',
   ])

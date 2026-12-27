@@ -33,46 +33,65 @@ interface MoveContact {
 // WindowProxy identity survives iframe navigation, but its listeners do not.
 const movesByDocument = new WeakMap<Document, ReturnType<typeof createMoves>>()
 
+// Keep a small, fixed number of native registration positions for ordinary nested
+// layouts. Later bindings share the last position and fan out only while overlapping.
+const eagerListeners = 4
+
 function createMoves(doc: Document, view: Window & typeof globalThis) {
   const routes = new Map<number, MoveContact[]>()
-  const controller = new view.AbortController()
-  function dispatch(event: PointerEvent) {
-    const route = routes.get(event.pointerId)
-    if (!route) return
-    for (const contact of route) {
-      try {
-        contact.move?.(event)
-      } catch (error) {
-        // Match independent DOM listeners: report the failure and continue dispatch.
-        if (typeof view.reportError === 'function') view.reportError(error)
-        else
-          view.queueMicrotask(() => {
-            throw error
-          })
+  const pending = new WeakMap<PointerEvent, MoveContact[]>()
+  const listeners: AbortController[] = []
+  let next = 0
+  // Native callbacks preserve error reporting, propagation and microtask checkpoints.
+  // Every listener sees the same route even when a prior callback starts a new press.
+  function grow(size: number) {
+    while (listeners.length < size) {
+      const index = listeners.length
+      const dispatch = (event: PointerEvent) => {
+        if (index === 0) {
+          const route = routes.get(event.pointerId)
+          if (route) pending.set(event, route)
+          else pending.delete(event)
+        }
+        pending.get(event)?.[index]?.move?.(event)
       }
+      const listener = new view.AbortController()
+      listeners.push(listener)
+      view.addEventListener('pointermove', dispatch, { capture: true, signal: listener.signal })
     }
   }
-  view.addEventListener('pointermove', dispatch, { capture: true, signal: controller.signal })
+  function trim(size: number) {
+    while (listeners.length > size) listeners.pop()?.abort()
+  }
   return {
     count: 0,
-    next: 0,
+    register() {
+      const order = next++
+      if (order < eagerListeners) grow(order + 1)
+      return order
+    },
     add(id: number, contact: MoveContact) {
       // Presses bubble from inside out, but moves follow original binding order.
-      const route = [...(routes.get(id) ?? []), contact]
-      routes.set(
-        id,
-        route.sort((a, b) => a.order - b.order),
-      )
+      const active = routes.get(id)?.filter((entry) => entry.move) ?? []
+      active.push(contact)
+      active.sort((a, b) => a.order - b.order)
+      const route: MoveContact[] = []
+      for (const entry of active) {
+        const position = Math.min(entry.order, eagerListeners - 1)
+        route[Math.max(position, route.length)] = entry
+      }
+      grow(route.length)
+      routes.set(id, route)
     },
     remove(id: number, contact: MoveContact) {
       // Invalidate this press even in a dispatch already in progress.
       contact.move = undefined
-      const route = routes.get(id)?.filter((other) => other !== contact)
-      if (route?.length) routes.set(id, route)
-      else routes.delete(id)
+      if (routes.get(id)?.some((entry) => entry.move)) return
+      routes.delete(id)
+      if (!routes.size) trim(eagerListeners)
     },
     dispose() {
-      controller.abort()
+      trim(0)
       movesByDocument.delete(doc)
     },
   }
@@ -105,7 +124,7 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
   })
   const moves = movesByDocument.get(doc) ?? createMoves(doc, view)
   movesByDocument.set(doc, moves)
-  const order = moves.next++
+  const order = moves.register()
   const move = (e: PointerEvent) => pointer(e, 'move')
   moves.count++
   function position(e: MouseEvent) {
