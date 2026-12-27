@@ -115,7 +115,7 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
   if (!view) throw new Error('Expected a document with a window')
   const abort = new view.AbortController()
   const { signal } = abort
-  const contacts = new Map<number, Recipient>()
+  const contacts = new Map<number, Recipient & { onLoss: (event: Event) => void }>()
   let timer: number | undefined
   let box: GestureRect | undefined
   const readBounds = () => box ?? element.getBoundingClientRect()
@@ -172,6 +172,7 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
     const contact = contacts.get(id)
     if (!contact) return
     contacts.delete(id)
+    element.removeEventListener('lostpointercapture', contact.onLoss)
     routes.remove(id, contact)
     if (element.hasPointerCapture(id)) element.releasePointerCapture(id)
     if (!contacts.size) {
@@ -238,7 +239,14 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
         if (!contacts.size) box = rect
       }
       watch()
-      const contact = { order, handle }
+      // Install on the press so a new press cannot see a capture loss
+      // already being delivered to another binding of the same element.
+      const onLoss = (event: Event) => {
+        if (event.target === element && (event as PointerEvent).pointerId === id)
+          lost(id, 'lostcapture')
+      }
+      const contact = { order, handle, onLoss }
+      element.addEventListener('lostpointercapture', onLoss)
       contacts.set(id, contact)
       routes.add(id, contact)
       // Window listeners also handle hosts where pointer capture is unavailable.
@@ -253,13 +261,6 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
     if (type === 'up' && contacts.get(id) === active) release(id)
   }
   element.addEventListener('pointerdown', (e) => pointer(e as PointerEvent, 'down'), { signal })
-  element.addEventListener(
-    'lostpointercapture',
-    (e) => {
-      if (e.target === element) lost((e as PointerEvent).pointerId, 'lostcapture')
-    },
-    { signal },
-  )
   if (options.recognizers?.some((r) => (typeof r === 'string' ? r : r.name) === 'wheel')) {
     element.addEventListener(
       'wheel',
