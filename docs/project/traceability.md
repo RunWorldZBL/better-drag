@@ -54,6 +54,12 @@
 | [Q42](https://github.com/RunWorldZBL/better-drag/blob/b0c2d2e988724a920f74725a5bc682a4494a9f49/docs/project/decisions.md#L93) | [#16 十语覆盖正文、参数、搜索和示例](https://github.com/RunWorldZBL/better-drag-docs/issues/16) | [prerender.tsx L37](https://github.com/RunWorldZBL/better-drag-docs/blob/ee38f0da086e43fb8fe129399f05bc6a4b221cca/src/prerender.tsx#L37) | [guide-content.test.ts L83](https://github.com/RunWorldZBL/better-drag-docs/blob/ee38f0da086e43fb8fe129399f05bc6a4b221cca/tests/guide-content.test.ts#L83) | 待母语审校 · [官网 #18](https://github.com/RunWorldZBL/better-drag-docs/issues/18) |
 | [Q43](https://github.com/RunWorldZBL/better-drag/blob/b0c2d2e988724a920f74725a5bc682a4494a9f49/docs/project/decisions.md#L105) | [#17 调试、录制与分享必须由使用者主动发起](https://github.com/RunWorldZBL/better-drag-docs/issues/17) | [index.ts L178](https://github.com/RunWorldZBL/better-drag/blob/b0c2d2e988724a920f74725a5bc682a4494a9f49/packages/devtools/src/index.ts#L178) | [devtools.test.ts L6](https://github.com/RunWorldZBL/better-drag/blob/b0c2d2e988724a920f74725a5bc682a4494a9f49/tests/devtools.test.ts#L6) | 自动化与评审 |
 
+## Q34 性能验收补充
+
+[规模基线](https://github.com/RunWorldZBL/better-drag/issues/53) · [手势](https://github.com/RunWorldZBL/better-drag/issues/54) · [排序](https://github.com/RunWorldZBL/better-drag/issues/55) · [实屏](https://github.com/RunWorldZBL/better-drag/issues/56) · [开源与复杂负载对照](https://github.com/RunWorldZBL/better-drag/issues/57) · [长期驻留与版本](https://github.com/RunWorldZBL/better-drag/issues/58) · [回归检查](https://github.com/RunWorldZBL/better-drag/issues/59) · [官网对照](https://github.com/RunWorldZBL/better-drag-docs/issues/55) · [读者本机测试](https://github.com/RunWorldZBL/better-drag-docs/issues/56)
+
+[Q34 验收票](https://github.com/RunWorldZBL/better-drag/issues/44)保留此前的逻辑采样、真机边界和新一轮验证。浏览器回调、原生屏幕回调、鼠标自动化和用户手感分别记录。参见[复跑说明](../performance.md)。
+
 ## 如何判断已验收
 
 1. 先读票上的范围、依赖和平台。用失败轨迹或已知值复核，区分代码阅读、自动化、模拟器、真机与人工结论。
