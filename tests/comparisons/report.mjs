@@ -41,21 +41,28 @@ function subject(directory) {
   return { ...source(directory), revision }
 }
 
-function dependencies(checkInstalled = false) {
+export function verifyInstallation(directory = here) {
+  for (const [path, expected] of Object.entries(lock)) {
+    if (!path) continue
+    const name = path.split('node_modules/').at(-1)
+    const installed = json(resolve(directory, path, 'package.json'))
+    assert.equal(installed.name, name, name)
+    assert.equal(installed.version, expected.version, name)
+    assert.equal(installed.license, expected.license, name)
+  }
+}
+
+function dependencies() {
   return Object.fromEntries(
     peers.map((name) => {
       const { version, license } = lock[`node_modules/${name}`]
-      if (checkInstalled) {
-        const installed = json(resolve(here, 'node_modules', name, 'package.json'))
-        assert.equal(installed.version, version)
-        assert.equal(installed.license, license)
-      }
       return [name, { version, license }]
     }),
   )
 }
 
 export function metadata(baseline) {
+  verifyInstallation()
   return {
     schemaVersion: 1,
     recordedAt: new Date().toISOString(),
@@ -63,7 +70,7 @@ export function metadata(baseline) {
     subjects: {
       ...(baseline ? { baseline: subject(baseline) } : {}),
       candidate: subject(root),
-      ...dependencies(true),
+      ...dependencies(),
     },
   }
 }
@@ -137,6 +144,8 @@ export function summarize(runs) {
 
 export function verify(report, baseline) {
   const { quick, workloads, runs, subjects, environment } = report
+  assert.equal(report.status, 'passed')
+  assert.equal(report.failure, undefined)
   assert.equal(report.schemaVersion, 1)
   assert.equal(typeof quick, 'boolean')
   assert.equal(report.methodDigest, methodDigest())
@@ -163,34 +172,45 @@ export function verify(report, baseline) {
     round,
   }))
   assert.deepEqual(actual, plan(quick, Boolean(base)))
-  for (const run of runs) {
-    const { trace, cpuRate, cells, touch } = workloads[run.scenario]
-    assert.deepEqual(run.errors, [])
-    assert.equal(run.cpuRate, cpuRate)
-    assert.equal(run.cells, cells)
-    assert.deepEqual(
-      run.samples.map((s) => s.input),
-      trace,
-      run.implementation,
-    )
-    let prior = 0
-    for (const { trusted, ms, atMs, output } of run.samples) {
-      assert.equal(trusted, true)
-      assert.ok(Number.isFinite(ms) && ms >= 0)
-      assert.ok(Number.isFinite(atMs) && atMs >= prior)
-      prior = atMs
-      assert.ok(
-        touch
-          ? Number.isFinite(output)
-          : Array.isArray(output) && output.length === 2 && output.every(Number.isFinite),
-      )
-    }
-    assert.equal(run.writes, trace.length, run.implementation)
-    assert.equal(run.releases, 1)
-    assert.equal(run.maxError, maxError(run))
-    assert.ok(run.maxError < 1e-6)
-    if (touch) assert.equal(run.contacts, 2)
-    assert.deepEqual(run.endpoint, touch ? 2 : [240, 120])
-  }
+  for (const run of runs) verifyRun(run, workloads)
   assert.deepEqual(report.summary, summarize(runs))
+}
+
+export function verifyRun(run, workloads) {
+  const { trace, cpuRate, cells, touch } = workloads[run.scenario]
+  assert.deepEqual(run.errors, [])
+  assert.equal(run.cpuRate, cpuRate)
+  assert.equal(run.cells, cells)
+  assert.deepEqual(
+    run.samples.map((s) => s.input),
+    trace,
+    run.implementation,
+  )
+  let prior = 0
+  for (const { trusted, ms, atMs, output } of run.samples) {
+    assert.equal(trusted, true)
+    assert.ok(Number.isFinite(ms) && ms >= 0)
+    assert.ok(Number.isFinite(atMs) && atMs >= prior)
+    prior = atMs
+    assert.ok(
+      touch
+        ? Number.isFinite(output)
+        : Array.isArray(output) && output.length === 2 && output.every(Number.isFinite),
+    )
+  }
+  assert.equal(run.writes, trace.length, run.implementation)
+  assert.equal(run.releases, 1)
+  assert.deepEqual(run.releaseEvents, [
+    {
+      type: 'pointerup',
+      pointerType: touch ? 'touch' : 'mouse',
+      trusted: true,
+      moves: trace.length,
+      writes: trace.length,
+    },
+  ])
+  assert.equal(run.maxError, maxError(run))
+  assert.ok(run.maxError < 1e-6)
+  if (touch) assert.equal(run.contacts, 2)
+  assert.deepEqual(run.endpoint, touch ? 2 : [240, 120])
 }

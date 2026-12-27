@@ -8,6 +8,17 @@ export function mount({ cells, touch }) {
     grid.append(item)
   }
   const samples = []
+  const releaseEvents = []
+  let current
+  for (const type of ['pointerdown', 'pointerup', 'pointercancel']) {
+    window.addEventListener(
+      type,
+      (event) => {
+        current = event
+      },
+      true,
+    )
+  }
   let pressed
   window.addEventListener(
     'pointerdown',
@@ -19,11 +30,11 @@ export function mount({ cells, touch }) {
   let entered
   let x = 0,
     y = 0,
-    writes = 0,
-    releases = 0
+    writes = 0
   window.addEventListener(
     'pointermove',
-    () => {
+    (event) => {
+      current = event
       entered = performance.now()
     },
     true,
@@ -44,7 +55,14 @@ export function mount({ cells, touch }) {
     }
   }
   const dispose = window.bindComparison(target, draw, () => {
-    releases++
+    // Event.NONE after dispatch prevents a deferred callback inheriting the last pointerup.
+    releaseEvents.push({
+      type: current?.eventPhase ? current.type : 'outside',
+      pointerType: current?.pointerType,
+      trusted: current?.isTrusted,
+      moves: samples.length,
+      writes,
+    })
   })
   window.addEventListener('pointermove', (event) => {
     if (event.buttons !== 1) return
@@ -57,17 +75,17 @@ export function mount({ cells, touch }) {
       ms: now - entered,
     })
   })
+  window.dispose = dispose
   window.result = () => {
     const { left, top, width } = target.getBoundingClientRect()
-    const result = {
+    return {
       samples,
       writes,
-      releases,
+      releases: releaseEvents.length,
+      releaseEvents,
       cells: grid.childElementCount,
       ...(touch ? { contacts: y, endpoint: width / 100 } : { endpoint: [left - 20, top - 20] }),
     }
-    dispose()
-    return result
   }
 }
 
