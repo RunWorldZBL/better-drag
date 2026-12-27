@@ -1,0 +1,9 @@
+{
+  "name": "better-drag-offline-comparisons",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@use-gesture/vanilla": "10.3.1",
+    "interactjs": "1.10.29"
+  }
+}
