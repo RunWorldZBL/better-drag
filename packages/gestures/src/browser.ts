@@ -31,6 +31,7 @@ interface Scope {
   ending: Event[]
   stop: (reason?: string, destroy?: boolean) => void
   has: (id: number) => boolean
+  lost: (id: number, reason: string) => void
 }
 interface Recipient {
   order: number
@@ -127,6 +128,7 @@ function createRoutes(doc: Document, view: Window & typeof globalThis) {
   return {
     count: 0,
     active,
+    has: (id: number, order: number) => routes.get(id)?.has(order),
     register() {
       const order = next++
       if (order < eagerListeners) grow(order + 1)
@@ -232,7 +234,13 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
     (raw) => {
       const e = raw as PointerEvent
       const id = e.pointerId
-      for (const scope of sessions) if (scope.has(id) && !closing(scope, id, true)) return
+      for (const scope of sessions) {
+        if (!scope.has(id) || closing(scope, id, true)) continue
+        if (routes.has(id, order)) return
+        // A host stopped the previous end before this displaced press got
+        // its turn. Retire only that press before accepting the ID again.
+        scope.lost(id, 'cancelled')
+      }
       if (!(options.accept?.(e) ?? e.button === 0) || signal.aborted) return
       input(id).pointer(e, 'down')
     },
@@ -299,6 +307,7 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
       if (!contact?.active) return
       contacts.delete(id)
       element.removeEventListener('lostpointercapture', contact.active.onLoss)
+      element.removeEventListener('gotpointercapture', contact.active.onLoss)
       routes.remove(id, contact)
       if (!current.has(id) && element.hasPointerCapture(id)) element.releasePointerCapture(id)
       if (!contacts.size) {
@@ -360,12 +369,13 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
         // already being delivered to another binding of the same element.
         // A scripted replacement may reuse a physical ID before its native
         // pointerup has finished releasing hardware capture.
-        const native = e.isTrusted
+        let native = e.isTrusted
         const onLoss = (event: Event) => {
-          if (event.isTrusted && !native) return
-          if (event.target === element && (event as PointerEvent).pointerId === id)
-            lost(id, 'lostcapture')
+          if (event.target !== element || (event as PointerEvent).pointerId !== id) return
+          if (event.type === 'gotpointercapture') native = true
+          else if (native || !event.isTrusted) lost(id, 'lostcapture')
         }
+        if (!native) element.addEventListener('gotpointercapture', onLoss)
         const contact = { order, active: { scope, handle, onLoss } }
         element.addEventListener('lostpointercapture', onLoss)
         contacts.set(id, contact)
@@ -402,6 +412,7 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
     const scope = {
       ending: [] as Event[],
       stop: cancel,
+      lost,
       pointer,
       wheel,
       has: (id: number) => contacts.has(id),
