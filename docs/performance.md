@@ -6,6 +6,8 @@
 
 更大规模的场景见[多实例与排序对照](performance-scale.md)，覆盖 `drag`、`gestures`、列表、跨列、网格和虚拟窗口。
 
+[主屏刷新与输入检查](performance-display.md)单独记录系统模式、原生与浏览器帧回调，以及捕获到冒泡的工作时间。
+
 ## 怎样复跑
 
 在仓库根目录使用项目指定的 Node 和已安装的开发依赖。Chrome 默认使用本地稳定版，也可通过 CHROME_PATH 指定可执行文件。可选的 Firefox 和 WebKit 用 Playwright 匹配的浏览器构建。下面的安装命令仅下载到测试子目录，不修改系统浏览器。也可以通过 PLAYWRIGHT_BROWSERS_PATH 使用已有缓存。
