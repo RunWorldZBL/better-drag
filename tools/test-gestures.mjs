@@ -207,36 +207,43 @@ try {
   await page.mouse.click(50, 50)
   assert.equal(await page.evaluate(() => window.heldAfterDestroy), false)
   // A native input, unlike a synthetic dispatch from JS, runs microtasks between
-  // DOM callbacks. The parent may therefore unbind the child before its first move.
-  for (const idle of [0, 100]) {
-    await page.evaluate((idle) => {
-      const { gestures } = window
-      const pad = document.querySelector('main')
-      const child = document.createElement('section')
-      child.style.height = '100%'
-      pad.append(child)
-      const others = Array.from({ length: idle }, () => gestures(document.createElement('div')))
-      const trace = []
-      const record = (name) => (e) => trace.push(`${name} ${e.phase}`)
-      const parent = gestures(pad, {
-        onGesture(e) {
-          trace.push(`parent ${e.phase}`)
-          if (e.phase === 'start' && !replacement)
-            queueMicrotask(() => {
-              second.destroy()
-              replacement = gestures(child, { onGesture: record('replacement') })
-            })
-        },
-      })
-      let replacement
-      const second = gestures(child, { onGesture: record('child') })
-      const third = gestures(document.body, { onGesture: record('third') })
-      window.finishNested = () => {
-        for (const binding of [second, parent, third, replacement, ...others]) binding.destroy()
-        child.remove()
-        return trace
-      }
-    }, idle)
+  // DOM callbacks. A parent can unbind the child before it receives a move or release.
+  for (const [idle, phase] of [
+    [0, 'start'],
+    [100, 'start'],
+    [100, 'end'],
+  ]) {
+    await page.evaluate(
+      ([idle, phase]) => {
+        const { gestures } = window
+        const pad = document.querySelector('main')
+        const child = document.createElement('section')
+        child.style.height = '100%'
+        pad.append(child)
+        const others = Array.from({ length: idle }, () => gestures(document.createElement('div')))
+        const trace = []
+        const record = (name) => (e) => trace.push(`${name} ${e.phase}`)
+        const parent = gestures(pad, {
+          onGesture(e) {
+            trace.push(`parent ${e.phase}`)
+            if (e.phase === phase && !replacement)
+              queueMicrotask(() => {
+                second.destroy()
+                replacement = gestures(child, { onGesture: record('replacement') })
+              })
+          },
+        })
+        let replacement
+        const second = gestures(child, { onGesture: record('child') })
+        const third = gestures(document.body, { onGesture: record('third') })
+        window.finishNested = () => {
+          for (const binding of [second, parent, third, replacement, ...others]) binding.destroy()
+          child.remove()
+          return trace
+        }
+      },
+      [idle, phase],
+    )
     for (let i = 0; i < 2; i++) {
       await page.mouse.move(50, 50)
       await page.mouse.down()
@@ -245,8 +252,10 @@ try {
     }
     assert.deepEqual(await page.evaluate(() => window.finishNested()), [
       'parent start',
+      ...(phase === 'end' ? ['child start'] : []),
       'third start',
       'parent end',
+      ...(phase === 'end' ? ['child cancel'] : []),
       'third end',
       'parent start',
       'third start',
