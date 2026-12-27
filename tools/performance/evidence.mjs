@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { parseArgs } from 'node:util'
 import { verify } from '../../tests/comparisons/report.mjs'
+import { sourceDigest } from '../measurement.mjs'
 import { checkBaseline, checkLifecycle, checkPair } from './budgets.mjs'
 import { analyzePanel, validateScreen } from './display.mjs'
 import { panelFiles, tasks } from './panel-run.mjs'
@@ -9,6 +11,7 @@ import { verifyReleases } from './release-run.mjs'
 import { fingerprint, runtimeInfo } from './runtime.mjs'
 import { cases, summarize, validateTrial } from './scale.mjs'
 import { scaleFiles } from './scale-run.mjs'
+import { verifySoak } from './soak-evidence.mjs'
 
 export function verifyPair(row, rounds, steps) {
   for (const results of [row.before, row.after]) {
@@ -100,6 +103,7 @@ export async function verifyScale(report) {
   // has to identify an ancestor with the measured runtime and lockfile.
   execFileSync('git', ['merge-base', '--is-ancestor', baseline.revision, after.revision])
   execFileSync('git', ['merge-base', '--is-ancestor', after.revision, 'HEAD'])
+  execFileSync('git', ['diff', '--quiet', 'HEAD', '--', 'pnpm-lock.yaml'])
   execFileSync('git', [
     'diff',
     '--quiet',
@@ -135,33 +139,64 @@ export function verifyPeers(report, sources, baselineDirectory) {
     'f6b134bb319509fd0b5046d8b681a2be099b7f30144ea47cebdecf8038dfa048',
   )
 }
-export async function verifyReports(baselineDirectory) {
-  const load = (name) => JSON.parse(readFileSync(`reports/${name}.json`, 'utf8'))
-  const performance = load('performance')
+
+const load = (name) => JSON.parse(readFileSync(`reports/${name}.json`, 'utf8'))
+
+function verifyEnvironment(report, expected, chrome = report.environment.chrome) {
+  assert.equal(chrome, expected.chrome)
+  for (const key of ['os', 'arch', 'node']) {
+    assert.match(expected[key], /\S/)
+    assert.equal(report.environment[key], expected[key])
+  }
+  assert.doesNotMatch(
+    JSON.stringify(report),
+    /file:\/\/|\/Users\/|\/home\/|[A-Za-z]:\\\\|127\.0\.0\.1|192\.168\./,
+  )
+}
+
+async function verifyComparisons(baselineDirectory) {
   const scale = load('scale')
   const panels = load('display')
   const peers = load('comparison')
   const releases = load('release-cost')
-  checkBaseline(performance)
   await verifyScale(scale)
   if (baselineDirectory) assert.deepEqual(await runtimeInfo(baselineDirectory), baseline)
   await verifyPanels(panels, scale.sources)
   verifyPeers(peers, scale.sources, baselineDirectory)
   await verifyReleases(releases, scale.sources)
-  const runs = [scale, peers, releases, ...panels]
-  for (const r of runs) {
-    assert.equal(r.environment.chrome, performance.chrome.version)
-    for (const key of ['os', 'arch', 'node'])
-      assert.equal(r.environment[key], performance.environment[key])
-    assert.doesNotMatch(
-      JSON.stringify(r),
-      /file:\/\/|\/Users\/|\/home\/|[A-Za-z]:\\\\|127\.0\.0\.1|192\.168\./,
-    )
-  }
+  for (const report of [scale, peers, releases, ...panels])
+    verifyEnvironment(report, scale.environment)
+  return scale
+}
+
+export async function verifyStandalone(performance, soak, environment) {
+  checkBaseline(performance)
+  assert.equal(performance.environment.headless, true)
+  assert.equal(performance.sourceDigest, await sourceDigest(), 'Benchmark sources changed')
+  verifyEnvironment(performance, environment, performance.chrome.version)
+  verifyEnvironment(soak, environment)
+  await verifySoak(soak, true)
+}
+
+export async function verifyReports(baselineDirectory) {
+  const scale = await verifyComparisons(baselineDirectory)
+  await verifyStandalone(load('performance'), load('soak'), scale.environment)
   return scale.sources
 }
 
 if (import.meta.main) {
-  const sources = await verifyReports(process.argv[2])
-  console.log('Verified release comparisons', sources.before.revision, sources.after.revision)
+  const { values, positionals } = parseArgs({
+    options: { 'comparisons-only': { type: 'boolean' } },
+    allowPositionals: true,
+  })
+  assert.ok(positionals.length <= 1, 'Expected at most one baseline directory')
+  const comparisonsOnly = values['comparisons-only']
+  const sources = comparisonsOnly
+    ? (await verifyComparisons(positionals[0])).sources
+    : await verifyReports(positionals[0])
+  console.log(
+    comparisonsOnly ? 'Verified four comparisons only' : 'Verified all six performance reports',
+    sources.before.revision,
+    sources.after.revision,
+  )
 }
