@@ -398,3 +398,245 @@ export async function verifyRetainedEvents(page, cdp) {
   assert.ok(after.nodes <= before.nodes + 1, JSON.stringify({ before, after }))
   assert.ok(after.jsEventListeners <= before.jsEventListeners)
 }
+
+export async function verifyImmediateRelease(page) {
+  for (const cause of ['up', 'cancel', 'blur', 'loss']) {
+    const trace = await page.evaluate((cause) => {
+      const { gestures, send } = window
+      const a = document.createElement('div')
+      const b = cause === 'loss' ? a : document.createElement('div')
+      const calls = []
+      let restarted = false
+      const one = gestures(a, {
+        recognizers: ['multi'],
+        accept: () => !restarted,
+        onGesture(e) {
+          if (e.phase === 'start' || restarted) return
+          restarted = true
+          send(b, 'down', 100)
+          send(document.body, 'move', 120)
+          send(document.body, 'up', 130)
+        },
+      })
+      const two = gestures(b, {
+        recognizers: ['multi'],
+        onGesture: (e) => calls.push([e.reason ?? e.phase, e.center.x]),
+      })
+      if (a !== b) send(a, 'down', 10)
+      send(b, 'down', 15)
+      if (cause === 'blur') window.dispatchEvent(new Event('blur'))
+      else if (cause === 'loss')
+        b.dispatchEvent(new PointerEvent('lostpointercapture', { bubbles: true, pointerId: 501 }))
+      else send(document.body, cause, 20)
+      send(document.body, 'move', 150)
+      send(document.body, 'up', 160)
+      one.destroy()
+      two.destroy()
+      return calls
+    }, cause)
+    const done = {
+      up: ['end', 20],
+      cancel: ['pointercancel', 15],
+      blur: ['blur', 15],
+      loss: ['lostcapture', 15],
+    }
+    assert.deepEqual(
+      trace,
+      [['start', 15], ['start', 100], ['update', 120], ['end', 130], done[cause]],
+      cause,
+    )
+  }
+}
+
+export async function verifyUnrelatedContact(page) {
+  for (const cause of ['cancel', 'up', 'loss']) {
+    const calls = await page.evaluate((cause) => {
+      const { gestures, send } = window
+      const el = document.createElement('div')
+      const calls = []
+      const one = gestures(el, {
+        accept: (e) => e.pointerId === 1,
+        recognizers: ['multi'],
+        onGesture: (e) => {
+          if (e.phase !== 'start') send(el, 'down', 100, 2)
+        },
+      })
+      const two = gestures(el, {
+        recognizers: ['multi'],
+        onGesture: (e) => {
+          if (e.id === 2) calls.push([e.reason ?? e.phase, e.center.x])
+        },
+      })
+      send(el, 'down', 15, 1)
+      send(el, 'down', 25, 2)
+      if (cause === 'loss')
+        el.dispatchEvent(new PointerEvent('lostpointercapture', { bubbles: true, pointerId: 1 }))
+      else send(document.body, cause, 20, 1)
+      send(document.body, 'move', 150, 2)
+      send(document.body, 'up', 160, 2)
+      one.destroy()
+      two.destroy()
+      return calls
+    }, cause)
+    assert.deepEqual(
+      calls,
+      [
+        ['start', 25],
+        ['update', 150],
+        ['end', 160],
+      ],
+      cause,
+    )
+  }
+}
+
+export async function verifyNativeRelease(page) {
+  // The browser automatically reports loss of the old hardware capture after
+  // pointerup. That notification must not cancel a script's replacement press.
+  await page.evaluate(() => {
+    const { gestures } = window
+    const outer = document.createElement('div')
+    const inner = document.createElement('section')
+    outer.style.cssText = 'position:fixed;inset:0;z-index:1000'
+    inner.style.height = '100%'
+    outer.append(inner)
+    document.body.append(outer)
+    const calls = []
+    let id
+    const send = (type, x) =>
+      inner.dispatchEvent(
+        new PointerEvent(`pointer${type}`, {
+          bubbles: true,
+          pointerId: id,
+          pointerType: 'mouse',
+          clientX: x,
+        }),
+      )
+    const first = gestures(outer, {
+      accept: (e) => e.isTrusted,
+      recognizers: ['multi'],
+      onGesture(e) {
+        if (e.phase === 'end') {
+          id = e.id
+          send('down', 100)
+        }
+      },
+    })
+    const second = gestures(inner, {
+      recognizers: ['multi'],
+      onGesture: (e) => calls.push([e.reason ?? e.phase, e.center.x]),
+    })
+    window.finishCapture = () => {
+      send('move', 120)
+      send('up', 130)
+      first.destroy()
+      second.destroy()
+      outer.remove()
+      return calls
+    }
+  })
+  await page.mouse.move(10, 10)
+  await page.mouse.down()
+  await page.mouse.move(20, 20)
+  await page.mouse.up()
+  const entries = await page.evaluate(() => window.finishCapture())
+  assert.deepEqual(entries, [
+    ['start', 10],
+    ['update', 20],
+    ['start', 100],
+    ['end', 20],
+    ['update', 120],
+    ['end', 130],
+  ])
+}
+
+// A forwarded press can acquire an actual capture. Its own hardware loss must
+// remain actionable even though the original press was created in JavaScript.
+export async function verifyForwardedCapture(page) {
+  await page.evaluate(() => {
+    const { gestures } = window
+    const a = document.createElement('div')
+    const b = document.createElement('div')
+    a.style.cssText = 'position:fixed;inset:0;z-index:1000'
+    document.body.append(a, b)
+    const trace = []
+    let id
+    a.addEventListener('pointerdown', (e) => {
+      id = e.pointerId
+      b.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          pointerId: id,
+          pointerType: e.pointerType,
+          clientX: e.clientX,
+          bubbles: true,
+        }),
+      )
+    })
+    const handle = gestures(b, {
+      recognizers: ['multi'],
+      onGesture: (e) => trace.push(e.reason ?? e.phase),
+    })
+    window.releaseForwarded = () => b.releasePointerCapture(id)
+    window.endForwarded = () => {
+      handle.destroy()
+      a.remove()
+      b.remove()
+      return trace
+    }
+  })
+  await page.mouse.move(10, 10)
+  await page.mouse.down()
+  await page.mouse.move(20, 20)
+  await page.evaluate(() => window.releaseForwarded())
+  await page.mouse.move(30, 30)
+  await page.mouse.up()
+  assert.deepEqual(await page.evaluate(() => window.endForwarded()), [
+    'start',
+    'update',
+    'lostcapture',
+  ])
+}
+
+export async function verifyStoppedRelease(page) {
+  const calls = await page.evaluate(() => {
+    const { gestures, send } = window
+    const a = document.createElement('div')
+    const b = document.createElement('div')
+    const calls = []
+    const up = new PointerEvent('pointerup', {
+      pointerId: 501,
+      pointerType: 'touch',
+      bubbles: true,
+    })
+    const one = gestures(a, {
+      recognizers: ['multi'],
+      onGesture(e) {
+        if (e.phase === 'end') {
+          up.stopImmediatePropagation()
+          send(b, 'down', 100)
+        }
+      },
+    })
+    const two = gestures(b, {
+      recognizers: ['multi'],
+      onGesture: (e) => {
+        if (e.center.x >= 100) calls.push([e.phase, e.center.x])
+      },
+    })
+    send(a, 'down', 5)
+    send(b, 'down', 10)
+    document.body.dispatchEvent(up)
+    send(document.body, 'up', 130)
+    send(b, 'down', 200)
+    send(document.body, 'up', 230)
+    one.destroy()
+    two.destroy()
+    return calls
+  })
+  assert.deepEqual(calls, [
+    ['start', 100],
+    ['end', 130],
+    ['start', 200],
+    ['end', 230],
+  ])
+}
