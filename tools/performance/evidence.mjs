@@ -71,10 +71,10 @@ export async function verifyPanels(panels, sources) {
 }
 
 const baseline = {
-  version: '1.0.0-dev.2',
-  revision: '70fe998110c56749c3f7ea56e57d14ad4f3e3f13',
+  version: '1.0.0-dev.3',
+  revision: 'd137f3b7ad88811d8c305665723cc8940c6c00f7',
   clean: true,
-  runtimeSha256: '02ba699e3d45a3da832b7460a0bed377dc97e8da40c1979088b7b3c6e2e231bf',
+  runtimeSha256: '4b3fe118625f9462cf0bf7fb4f833412aa76b1c659fda1716805751f86338b98',
 }
 
 export async function verifyScale(report) {
@@ -85,16 +85,20 @@ export async function verifyScale(report) {
   assert.equal(report.rounds, 4)
   assert.equal(report.steps, 96)
   assert.equal(report.workloadSha256, await fingerprint(scaleFiles))
-  const { version, runtimeSha256 } = await runtimeInfo()
   const { before, after } = report.sources
-  assert.deepEqual(before, baseline)
+  assert.deepEqual(before, baseline, 'Expected the released dev.3 baseline')
+  const { version, runtimeSha256, clean } = await runtimeInfo()
+  assert.equal(clean, true, 'Commit runtime changes before verifying evidence')
+  assert.equal(version, '1.0.0-dev.4')
   assert.equal(after.version, version)
   assert.equal(after.runtimeSha256, runtimeSha256, 'Measurements do not match current code')
+  assert.notEqual(after.runtimeSha256, baseline.runtimeSha256)
   assert.equal(after.clean, true)
   assert.match(after.revision, /^[a-f0-9]{40}$/)
   assert.notEqual(after.revision, baseline.revision)
   // In CI we fetch history. A duplicated label across every report still
   // has to identify an ancestor with the measured runtime and lockfile.
+  execFileSync('git', ['merge-base', '--is-ancestor', baseline.revision, after.revision])
   execFileSync('git', ['merge-base', '--is-ancestor', after.revision, 'HEAD'])
   execFileSync('git', [
     'diff',
@@ -115,6 +119,7 @@ export async function verifyScale(report) {
 
 export function verifyPeers(report, sources, baselineDirectory) {
   assert.equal(report.quick, false)
+  assert.deepEqual(sources.before, baseline, 'Expected the released dev.3 baseline')
   verify(report, baselineDirectory)
   for (const [name, ref] of [
     ['baseline', 'before'],
@@ -127,7 +132,7 @@ export function verifyPeers(report, sources, baselineDirectory) {
   }
   assert.equal(
     report.subjects.baseline.sourceDigest,
-    '65637f5e380b7fc227a9162f834cc26453147ed034e15d1da3118ac1e00d3bcd',
+    'f6b134bb319509fd0b5046d8b681a2be099b7f30144ea47cebdecf8038dfa048',
   )
 }
 export async function verifyReports(baselineDirectory) {
@@ -139,6 +144,7 @@ export async function verifyReports(baselineDirectory) {
   const releases = load('release-cost')
   checkBaseline(performance)
   await verifyScale(scale)
+  if (baselineDirectory) assert.deepEqual(await runtimeInfo(baselineDirectory), baseline)
   await verifyPanels(panels, scale.sources)
   verifyPeers(peers, scale.sources, baselineDirectory)
   await verifyReleases(releases, scale.sources)
