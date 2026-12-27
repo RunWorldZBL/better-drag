@@ -55,6 +55,7 @@ test('publishing evidence requires the same measured pair across performance job
   const good = read()
   await verifyScale(good)
   for (const mutate of [
+    (p) => (p.sources.after.revision = '416cebaadf3bcfd97dbc56961a7df31025655eb2'),
     (p) => (p.sources.before.revision = p.sources.after.revision),
     (p) => (p.sources.after.runtimeSha256 = p.sources.before.runtimeSha256),
     (p) => (p.sources.after.clean = false),

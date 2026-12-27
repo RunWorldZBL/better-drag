@@ -52,3 +52,40 @@ test('release budgets reject slow tails and loss of the idle gesture improvement
   )
   checkPair({ kind: 'virtual', count: 10000, before, after })
 })
+
+test('corrupted, partial and null measurements cannot silently become zero-cost observations', async () => {
+  const { checkPair } = await import('../../tools/performance/budgets.mjs')
+  for (const damage of [
+    (r) => {
+      r.chrome.mouse[2].errorPx = null
+    },
+    (r) => {
+      r.simulated[0].maxErrorPx = null
+    },
+    (r) => {
+      r.chrome.frames[2].lateIntervals = null
+    },
+    (r) => {
+      r.chrome.memory.samples.splice(1, 5)
+    },
+    (r) => {
+      r.chrome.memory.samples[3].heapBytes = null
+    },
+    (r) => {
+      r.simulated[1].samples = 120000
+    },
+    (r) => {
+      r.compatibility[0].version = '79.0.0'
+    },
+    (r) => {
+      r.compatibility[1].version = ''
+    },
+  ]) {
+    const report = full()
+    damage(report)
+    assert.throws(() => checkBaseline(report))
+  }
+  assert.throws(() =>
+    checkPair({ kind: 'pan', count: 1000, before: { p95: 0 }, after: { p95: 0 } }),
+  )
+})
