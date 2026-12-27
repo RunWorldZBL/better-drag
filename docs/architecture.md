@@ -20,7 +20,7 @@ Custom input ──────────┘         ↓                      
 | React Native | 响应系统、逻辑像素、Animated、帧调度、无障碍增减 | 平台 UI 设计和应用状态 |
 | 可选模块 | 手势组合、拖放、排序、变换、异步协调和 DevTools | 未启用模块的副作用与远程上报 |
 
-根目录编排工具并保持私有。`publish.json` 定义可分发包，`tools/build.mjs` 生成子路径、浏览器脚本、声明和校验值。模块按子路径导入。Web 插件用 `use()` 安装，按名去重，按优先级装配，销毁时逆序释放。各入口独立打包后执行 [gzip 预算](../tools/size-budget.mjs)。
+根目录的 `package.json` 设置 `private: true`，避免把工作区本身发布到 npm。`publish.json` 定义可分发包，`tools/build.mjs` 生成子路径、浏览器脚本、声明和校验值。模块按子路径导入。Web 插件用 `use()` 安装，按名去重，按优先级装配，销毁时逆序释放。各入口独立打包后执行 [gzip 预算](../tools/size-budget.mjs)。
 
 ## 会话协议
 

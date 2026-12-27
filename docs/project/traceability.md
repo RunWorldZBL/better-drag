@@ -1,6 +1,8 @@
 # 产品决定与验收工单
 
-[统一看板](https://github.com/users/RunWorldZBL/projects/4/views/2) · [库主规格](https://github.com/RunWorldZBL/better-drag/issues/1) · [官网主规格](https://github.com/RunWorldZBL/better-drag-docs/issues/1) · [验收方法](../verification.md)
+[维护者看板（需权限）](https://github.com/users/RunWorldZBL/projects/4/views/2) · [库主规格](https://github.com/RunWorldZBL/better-drag/issues/1) · [官网主规格](https://github.com/RunWorldZBL/better-drag-docs/issues/1) · [验收方法](../verification.md)
+
+**2026-12-27 · 开源与官网更新**　[Q8 的库源码与安装包](https://github.com/RunWorldZBL/better-drag/issues/70) · [官网源码与入口](https://github.com/RunWorldZBL/better-drag-docs/issues/64) · [GitHub Pages 发布](https://github.com/RunWorldZBL/better-drag-docs/issues/65)。两仓公开不等于完成 [Q41 的稳定版验收](https://github.com/RunWorldZBL/better-drag/issues/45)。外部读者可以直接通过上述公开工单查证。
 
 两仓共 43 项。官网负责 Q28、Q35–Q40、Q42 和 Q43，其他由库仓负责。每个 Q 对应一张验收票，修复另行跟踪。**当前状态以 GitHub 工单为准。** 点击行为查看全部断言、关联缺陷及最新复验结果。
 

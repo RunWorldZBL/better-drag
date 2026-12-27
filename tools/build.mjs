@@ -69,9 +69,11 @@ const revision = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }
 copyFileSync('LICENSE', join(stage, 'LICENSE'))
 for (const file of ['README.md', 'README.zh-CN.md']) {
   const readme = readFileSync(file, 'utf8')
-    .replace(/^!\[Better Drag\]\(docs\/brand\/cover.png\)\s*/, '')
+    // Keep the label and destination of linked README art without adding
+    // images to the install or fetching remote media when reading locally.
+    .replace(/!\[([^\]\n]+)\]\(docs\/brand\/[\w.-]+\.(?:png|gif)\)/g, '$1')
     .replace(
-      /\]\((docs\/|tests\/|GLOSSARY.md)/g,
+      /\]\((docs\/|tests\/|reports\/|GLOSSARY\.md)/g,
       `](https://github.com/RunWorldZBL/better-drag/blob/${revision}/$1`,
     )
   if (!readme.includes(`./better-drag-${manifest.version}.tgz`))
