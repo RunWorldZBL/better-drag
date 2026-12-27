@@ -25,9 +25,18 @@ export function mount({ kind, count }) {
     },
     true,
   )
-  window.addEventListener('pointerdown', () => {
-    trace.startMs = performance.now() - capture
-  })
+  // Bracket the native dispatch before installing any library listeners.
+  // Pending asynchronous drop decisions and inertia are outside this metric.
+  window.addEventListener(
+    'pointerup',
+    (e) => {
+      if (e.isTrusted) {
+        capture = performance.now()
+        pressing = false
+      }
+    },
+    true,
+  )
   const main = document.querySelector('main')
   function list(container) {
     const rows = kind === 'virtual' ? 20 : count
@@ -100,6 +109,9 @@ export function mount({ kind, count }) {
   const start = performance.now()
   bind()
   trace.mountMs = performance.now() - start
+  window.addEventListener('pointerdown', () => {
+    trace.startMs = performance.now() - capture
+  })
   window.addEventListener('pointermove', (e) => {
     if (!pressing || !e.isTrusted || e.buttons !== 1) return
     trace.work.push(Number((performance.now() - capture).toFixed(3)))
@@ -108,14 +120,15 @@ export function mount({ kind, count }) {
   })
   window.measure = () => {
     pressing = true
+    // Install the end probe after any listeners registered on pointerdown.
+    window.addEventListener(
+      'pointerup',
+      (e) => {
+        if (e.isTrusted) trace.releaseMs = performance.now() - capture
+      },
+      { once: true },
+    )
   }
-  window.addEventListener(
-    'pointerup',
-    () => {
-      pressing = false
-    },
-    true,
-  )
   const overlays = () => document.querySelectorAll('[data-bd-preview],[data-bd-placeholder]').length
   window.finish = () => {
     trace.stale += overlays()

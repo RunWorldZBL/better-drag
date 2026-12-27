@@ -113,4 +113,16 @@ export function checkPair({ kind, count, before, after }) {
   assert.ok(within(after.p95, before.p95 * 1.1 + 0.2), `${id} paired P95 regressed`)
   if (kind === 'pan' && count >= 1000)
     assert.ok(before.p95 > 0 && after.p95 <= before.p95 * 0.75, `${id} P95 did not fall by 25%`)
+  if (kind === 'pan' && count === 10000) {
+    for (const metric of ['mountMs', 'releaseMs', 'destroyMs']) {
+      const median = (side) => {
+        const times = side.rounds.map((trial) => trial[metric]).sort((a, b) => a - b)
+        assert.equal(times.length, 4)
+        assert.ok(times.every((n) => Number.isFinite(n) && n >= 0))
+        return (times[1] + times[2]) / 2
+      }
+      const initial = median(before)
+      assert.ok(initial > 0 && median(after) <= initial / 2, `${id} ${metric} median did not halve`)
+    }
+  }
 }

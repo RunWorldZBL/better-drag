@@ -23,7 +23,7 @@ const time = (n) => Number.isFinite(n) && n >= 0
 export function validateTrial({ kind }, steps, trial) {
   assert.equal(trial.work.length, steps, 'one timed event per requested move')
   assert.ok(trial.work.every(time))
-  assert.ok([trial.startMs, trial.mountMs, trial.destroyMs].every(time))
+  assert.ok([trial.startMs, trial.mountMs, trial.releaseMs, trial.destroyMs].every(time))
   const expected = Array.from({ length: steps }, (_, index) => {
     const distance = (Math.min(index + 1, steps - index - 1) * 960) / steps
     const y = 183 + distance

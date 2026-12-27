@@ -13,6 +13,7 @@ test('stored scale samples cannot be replaced by a favourable percentile', async
     stale: 0,
     startMs: 2,
     mountMs: 1,
+    releaseMs: 0.5,
     destroyMs: 1,
   }
   const side = { rounds: [trial], samples: 4, p50: 0.1, p95: 0.6, p99: 0.6 }

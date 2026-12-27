@@ -22,6 +22,7 @@ test('a correct last gap cannot hide a missed move, wrong target or earlier bad 
     stale: 0,
     startMs: 0,
     mountMs: 1,
+    releaseMs: 0.5,
     destroyMs: 1,
   }
   const cross = { kind: 'cross', count: 1000 }
@@ -32,6 +33,8 @@ test('a correct last gap cannot hide a missed move, wrong target or earlier bad 
     { drop: 4 },
     { target: 0 },
     { stale: 1 },
+    { releaseMs: null },
+    { releaseMs: -1 },
   ])
     assert.throws(() => validateTrial(cross, 4, { ...trace, ...patch }))
 })
@@ -47,6 +50,7 @@ test('quick scale smoke measures real browser input for all public paths', async
     assert.equal(after.samples, 12)
     assert.equal(after.rounds.length, 1)
     assert.equal(after.rounds[0].positions.length, 12)
+    assert.ok(Number.isFinite(after.rounds[0].releaseMs))
     assert.ok(after.p99 >= after.p95)
   }
 })

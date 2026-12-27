@@ -89,3 +89,21 @@ test('corrupted, partial and null measurements cannot silently become zero-cost 
     checkPair({ kind: 'pan', count: 1000, before: { p95: 0 }, after: { p95: 0 } }),
   )
 })
+
+test('the 10k gesture speedup cannot hide slow setup, pointer release or cleanup', async () => {
+  const { checkPair } = await import('../../tools/performance/budgets.mjs')
+  const rounds = (ms) =>
+    Array.from({ length: 4 }, () => ({ mountMs: ms, startMs: 0.3, releaseMs: ms, destroyMs: ms }))
+  const pair = {
+    kind: 'pan',
+    count: 10000,
+    before: { p95: 5, rounds: rounds(20) },
+    after: { p95: 0.2, rounds: rounds(2) },
+  }
+  checkPair(pair)
+  for (const key of ['mountMs', 'releaseMs', 'destroyMs']) {
+    const bad = structuredClone(pair)
+    for (const row of bad.after.rounds) row[key] = 18
+    assert.throws(() => checkPair(bad), new RegExp(key))
+  }
+})
