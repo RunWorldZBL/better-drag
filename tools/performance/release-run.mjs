@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
+import { checkRelease } from './budgets.mjs'
 import { bundle, fingerprint, runtimeInfo } from './runtime.mjs'
 import { summarize } from './scale.mjs'
 
-const files = [
+export const releaseFiles = [
   'tools/performance/release-run.mjs',
   'tools/performance/runtime.mjs',
   'tools/performance/scale.mjs',
@@ -26,19 +27,46 @@ function install(count) {
   for (let i = 1; i < count; i++)
     nodes.push(document.body.appendChild(document.createElement('div')))
   const strokes = []
-  let stroke, up, start
+  let stroke, down, move, up, start
+  function mouse(e, buttons, y) {
+    if (
+      !e.isTrusted ||
+      !e.isPrimary ||
+      e.pointerType !== 'mouse' ||
+      e.pointerId !== down?.pointerId ||
+      e.buttons !== buttons ||
+      e.clientX !== 100 ||
+      e.clientY !== y
+    )
+      throw Error(`Unexpected ${e.type} for measured contact`)
+  }
   window.addEventListener(
     'pointerdown',
-    () => {
+    (e) => {
+      if (stroke && !stroke.mouseup) throw Error('Overlapping presses')
+      down = e
+      mouse(e, 1, 30)
       stroke = { steps: [], end: [] }
+      move = undefined
       up = undefined
       strokes.push(stroke)
     },
     true,
   )
   window.addEventListener(
+    'pointermove',
+    (e) => {
+      if (!e.buttons && e.isTrusted && (!stroke || stroke.mouseup)) return
+      mouse(e, 1, 60 + 30 * stroke.steps.length)
+      move = e
+    },
+    true,
+  )
+  window.addEventListener(
     'pointerup',
     (e) => {
+      mouse(e, 0, 150)
+      if (up || stroke.steps.length !== 4) throw Error('Duplicate or early pointerup')
       up = e
       start = performance.now()
     },
@@ -49,23 +77,29 @@ function install(count) {
       recognizers: ['pan'],
       onGesture(e) {
         if (i !== 0 || e.phase === 'cancel') throw Error('Unexpected recipient or cancellation')
+        if (e.id !== down.pointerId || e.name !== 'pan') throw Error('Wrong gesture contact')
         if (e.phase === 'end') {
           stroke.end.push(e.translation.y)
-          stroke.duringRelease = up?.eventPhase > Event.NONE
-        } else stroke.steps.push(e.translation.y)
+          stroke.duringRelease = e.source === 'up' && up?.eventPhase > Event.NONE
+        } else {
+          if (e.source !== 'move' || !(move?.eventPhase > Event.NONE))
+            throw Error('Expected a synchronous pointermove')
+          stroke.steps.push(e.translation.y)
+          move = undefined
+        }
       },
     }),
   )
   window.addEventListener('pointerup', (e) => {
     stroke.ms = Number((performance.now() - start).toFixed(3))
-    stroke.mouseup = e === up && e.isTrusted && e.pointerType === 'mouse'
+    stroke.mouseup = e === up && stroke.end.length === 1
   })
   window.finish = () => {
     for (const binding of controls) binding.destroy()
     return strokes
   }
 }
-async function measure(browser, script, count) {
+export async function measure(browser, script, count) {
   const errors = []
   const page = await browser.newPage({ viewport, offline: true })
   page.on('pageerror', (e) => errors.push(e.message))
@@ -80,28 +114,35 @@ async function measure(browser, script, count) {
       await page.mouse.down()
       await page.mouse.move(100, 150, { steps: 4 })
       await page.mouse.up()
+      assert.deepEqual(errors, [])
     }
     const strokes = await page.evaluate(() => window.finish())
     assert.deepEqual(errors, [])
+    checkRound(strokes)
     return strokes
   } finally {
     await page.close()
   }
 }
+
+function checkRound(strokes) {
+  assert.equal(strokes.length, 20)
+  for (const stroke of strokes) checkStroke(stroke)
+}
+
 function times(rounds) {
   assert.equal(rounds.length, 4)
   return summarize(
     rounds.map((strokes) => {
-      assert.equal(strokes.length, 20)
-      for (const stroke of strokes) checkStroke(stroke)
+      checkRound(strokes)
       return { work: strokes.map((s) => s.ms) }
     }),
   )
 }
 
-export async function verifyReleases(report, sources) {
+async function verifySamples(report, sources) {
   assert.deepEqual(report.sources, sources)
-  assert.equal(report.workloadSha256, await fingerprint(files))
+  assert.equal(report.workloadSha256, await fingerprint(releaseFiles))
   assert.deepEqual(report.environment.viewport, viewport)
   assert.equal(report.environment.headless, true)
   assert.deepEqual(
@@ -116,7 +157,13 @@ export async function verifyReleases(report, sources) {
     }
 }
 
+export async function verifyReleases(report, sources) {
+  await verifySamples(report, sources)
+  for (const result of report.results) checkRelease(result)
+}
+
 async function run(before, after) {
+  const workloadSha256 = await fingerprint(releaseFiles)
   const sources = { before: await runtimeInfo(before), after: await runtimeInfo(after) }
   const scripts = {
     before: await bundle(before, 'gestures'),
@@ -129,7 +176,7 @@ async function run(before, after) {
     const report = {
       sources,
       recordedAt: new Date().toISOString(),
-      workloadSha256: await fingerprint(files),
+      workloadSha256,
       environment: {
         os: process.platform,
         arch: process.arch,
@@ -152,7 +199,8 @@ async function run(before, after) {
       report.results.push(item)
       console.error('Measured releases', count, item.before.p50, item.after.p50)
     }
-    await verifyReleases(report, {
+    // Preserve slow but valid samples for diagnosis. Publication applies budgets.
+    await verifySamples(report, {
       before: await runtimeInfo(before),
       after: await runtimeInfo(after),
     })
