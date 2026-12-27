@@ -14,6 +14,16 @@
 
 `tools/dev` 优先使用 `$NVM_DIR` 或 `$HOME/.nvm` 中的指定 Node.js，再检查 PATH。它通过 Corepack 调用 pnpm，缺少 Corepack 时可使用 PATH 中的同版本 pnpm。所有路径调整只作用于当前命令及其子进程，脚本不会修改 shell 配置。
 
+## 手势的跨浏览器复验
+
+运行 `./tools/dev test:browser` 时，Chrome 负责多点触控注入和 DOM 回收检查。重按、松手、打断与原生事件顺序还会在已安装的 Firefox、WebKit 中执行。缺少可选引擎时输出跳过原因。要复验全部引擎，可以复用 `PLAYWRIGHT_BROWSERS_PATH` 指定的浏览器缓存，或按[性能测量说明](performance.md#怎样复跑)在测试目录安装所需版本。
+
+```sh
+REQUIRE_ALL_BROWSERS=1 ./tools/dev exec node tools/test-gestures.mjs
+```
+
+设置 `REQUIRE_ALL_BROWSERS=1` 后，任一引擎缺失都会导致检查失败。额外浏览器使用独立的临时用户目录，关闭后清理。WebKit 的结果只代表该引擎，不等同于实体 iPhone 上的 Safari。
+
 ## Windows PowerShell
 
 安装 Git 和指定版本的 Node.js，重新打开终端。如果 `corepack.cmd` 不可用，请把同版本的 pnpm 加入 PATH，并将以下命令中的 `corepack.cmd pnpm` 替换为 `pnpm.cmd`。在 WSL 内使用上面的 Linux 步骤。

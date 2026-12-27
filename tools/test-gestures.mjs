@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright-core'
+import { existsSync } from 'node:fs'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import { build } from 'vite'
 import {
   verifyCaptureLoss,
@@ -19,6 +21,29 @@ import {
   verifyWindowSnapshot,
 } from '../tests/gesture-browser/reentry.mjs'
 
+// These native event-order checks also run in Firefox and WebKit. Chrome
+// alone adds CDP touch injection and counts retained DOM nodes.
+const eventChecks = [
+  verifyReentry,
+  verifyInterrupts,
+  verifyCaptureLoss,
+  verifyIdReuse,
+  verifyImmediateRelease,
+  verifyUnrelatedContact,
+  verifyInterruptOrder,
+  verifyOverlap,
+  verifyWindowSnapshot,
+  verifyVisibility,
+  verifyNestedInterrupts,
+  verifyNativeRelease,
+  verifyForwardedCapture,
+  verifyStoppedRelease,
+]
+const cache = resolve('tests/performance/node_modules/.cache')
+const browsers = resolve(cache, 'browsers')
+if (!process.env.PLAYWRIGHT_BROWSERS_PATH && existsSync(browsers))
+  process.env.PLAYWRIGHT_BROWSERS_PATH = browsers
+const { chromium, firefox, webkit } = await import('playwright-core')
 const result = await build({
   configFile: false,
   build: {
@@ -464,23 +489,58 @@ try {
     ['current', 'cancel', 30],
   ])
   assert.deepEqual(errors, [])
-  await verifyReentry(page)
-  await verifyInterrupts(page)
-  await verifyCaptureLoss(page)
-  await verifyIdReuse(page)
-  await verifyImmediateRelease(page)
-  await verifyUnrelatedContact(page)
-  await verifyInterruptOrder(page)
-  await verifyOverlap(page)
-  await verifyWindowSnapshot(page)
-  await verifyVisibility(page)
-  await verifyNestedInterrupts(page)
-  await verifyNativeRelease(page)
-  await verifyForwardedCapture(page)
-  await verifyStoppedRelease(page)
+  for (const check of eventChecks) await check(page)
   await verifyRetainedEvents(page, cdp)
   assert.deepEqual(errors, [])
-  console.log('Gesture browser checks passed', browser.version())
+  console.log(
+    'Gesture browser checks passed',
+    chromium.name(),
+    browser.version(),
+    eventChecks.length,
+  )
 } finally {
   await browser.close()
+}
+
+for (const engine of [firefox, webkit]) {
+  if (!existsSync(engine.executablePath()) && process.env.REQUIRE_ALL_BROWSERS !== '1') {
+    console.log('Gesture browser checks skipped (not installed)', engine.name())
+    continue
+  }
+  await mkdir(cache, { recursive: true })
+  const home = await mkdtemp(resolve(cache, 'gesture-profile-'))
+  let browser
+  try {
+    for (const directory of [
+      'Downloads',
+      'Documents',
+      'Library/Application Support/Firefox/Profiles',
+      'Library/Caches/Firefox/Profiles',
+    ])
+      await mkdir(resolve(home, directory), { recursive: true })
+    browser = await engine.launch({ env: { ...process.env, HOME: home, CFFIXED_USER_HOME: home } })
+    for (const check of eventChecks) {
+      const page = await browser.newPage({ offline: true, viewport: { width: 390, height: 844 } })
+      const errors = []
+      page.on('pageerror', (e) => errors.push(e.message))
+      await page.setContent('<main></main>')
+      await page.addScriptTag({ content: bundle.code })
+      await page.evaluate(() => window.handler.destroy())
+      await check(page)
+      await page.close()
+      assert.deepEqual(errors, [], `${engine.name()} ${check.name}`)
+    }
+    console.log(
+      'Gesture browser checks passed',
+      engine.name(),
+      browser.version(),
+      eventChecks.length,
+    )
+  } finally {
+    try {
+      await browser?.close()
+    } finally {
+      await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+    }
+  }
 }
