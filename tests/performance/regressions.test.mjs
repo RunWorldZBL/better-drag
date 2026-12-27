@@ -25,6 +25,31 @@ test('regression checks use recorded observations even if every budget flag says
   }
 })
 
+test('benchmark timing summaries must be ordered and consistent with their workload', () => {
+  for (const change of [
+    (p) => (p.recordedAt = '1'),
+    (p) => (p.environment.deviceClass = 'phone'),
+    (p) => (p.chrome.mouse[2].mountMs = null),
+    (p) => (p.chrome.mouse[0].updates = 120),
+    (p) => (p.chrome.mouse[2].captureToBubbleMs.median = 100),
+    (p) => (p.chrome.mouse[3].timeToBubbleMs.max = null),
+    (p) => (p.chrome.react.captureToBubbleMs.max = -1),
+    (p) => (p.chrome.frames[0].intervalMs.p95 = null),
+    (p) => (p.chrome.frames[1].hz = 0.1),
+    (p) => {
+      p.chrome.frames[1].intervalMs.max = p.chrome.frames[0].intervalMs.median * 2
+      p.chrome.frames[1].lateIntervals = 0
+    },
+    (p) => (p.chrome.bursts[2].dispatchMs.max = 10000),
+    (p) => (p.chrome.bursts[0].dispatchMs.max = null),
+    (p) => (p.chrome.bursts[2].dispatchMs = { median: 0, p95: 0, max: 0 }),
+  ]) {
+    const report = full()
+    change(report)
+    assert.throws(() => checkBaseline(report), change.toString())
+  }
+})
+
 test('live smoke tolerates a scheduler spike but fails sustained idle-listener cost', async () => {
   const { checkLive } = await import('../../tools/performance/budgets.mjs')
   const rows = ['drag', 'pan', 'list'].flatMap((kind) =>

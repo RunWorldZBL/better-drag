@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { verify } from '../../tests/comparisons/report.mjs'
 import { sourceDigest } from '../measurement.mjs'
-import { checkBaseline, checkLifecycle, checkPair } from './budgets.mjs'
+import { checkBaseline, checkLifecycle, checkPair, timestamp } from './budgets.mjs'
 import { analyzePanel, validateScreen } from './display.mjs'
 import { panelFiles, tasks } from './panel-run.mjs'
 import { verifyReleases } from './release-run.mjs'
@@ -40,7 +40,7 @@ export async function verifyPanels(panels, sources) {
   for (const report of panels) {
     const { hz, screen, environment, scenarios } = report
     assert.equal(report.workloadSha256, digest)
-    assert.ok(Number.isFinite(Date.parse(report.recordedAt)))
+    timestamp(report.recordedAt)
     assert.deepEqual(report.sources, sources)
     assert.equal(environment.headless, false)
     assert.equal(environment.os, 'darwin')
@@ -82,7 +82,7 @@ const baseline = {
 
 export async function verifyScale(report) {
   assert.equal(report.mode, 'full')
-  assert.ok(Number.isFinite(Date.parse(report.recordedAt)))
+  timestamp(report.recordedAt)
   assert.equal(report.environment.headless, true)
   assert.deepEqual(report.environment.viewport, { width: 800, height: 840 })
   assert.equal(report.rounds, 4)
@@ -123,6 +123,7 @@ export async function verifyScale(report) {
 
 export function verifyPeers(report, sources, baselineDirectory) {
   assert.equal(report.quick, false)
+  timestamp(report.recordedAt)
   assert.deepEqual(sources.before, baseline, 'Expected the released dev.3 baseline')
   verify(report, baselineDirectory)
   for (const [name, ref] of [
@@ -163,6 +164,7 @@ async function verifyComparisons(baselineDirectory) {
   if (baselineDirectory) assert.deepEqual(await runtimeInfo(baselineDirectory), baseline)
   await verifyPanels(panels, scale.sources)
   verifyPeers(peers, scale.sources, baselineDirectory)
+  timestamp(releases.recordedAt)
   await verifyReleases(releases, scale.sources)
   for (const report of [scale, peers, releases, ...panels])
     verifyEnvironment(report, scale.environment)
@@ -171,7 +173,6 @@ async function verifyComparisons(baselineDirectory) {
 
 export async function verifyStandalone(performance, soak, environment) {
   checkBaseline(performance)
-  assert.equal(performance.environment.headless, true)
   assert.equal(performance.sourceDigest, await sourceDigest(), 'Benchmark sources changed')
   verifyEnvironment(performance, environment, performance.chrome.version)
   verifyEnvironment(soak, environment)
