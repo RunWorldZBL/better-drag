@@ -4,16 +4,16 @@
 
 这是一次私有预览。替换本地压缩包并重新安装即可沿用现有调用。公开参数、惯性和默认手感保持不变。回退时选择 dev.3 的归档及配套工件。
 
-- [#66](https://github.com/RunWorldZBL/better-drag/issues/66) 将 `gestures()` 的移动、松手和指针取消按触点分发。每次派发开始时固定接收者，跳过已取消或销毁的触点。若在 A 的结束回调里让 B 按下，旧事件不会结束新会话，即使新旧触点编号相同。B 可继续移动，下一次独立的松手或取消仍会生效。不要依赖应用穿插注册的同阶段窗口监听器与绑定之间的相对位置。见[顺序说明](gestures.md#web-移动事件顺序)。
+- [#66](https://github.com/RunWorldZBL/better-drag/issues/66) 将 `gestures()` 的移动、松手和指针取消按触点分发。每次派发开始时固定接收者，跳过已取消或销毁的触点。若在 A 的结束回调里让 B 按下，旧事件不会结束新会话，即使新旧触点编号相同。B 可继续移动，下一次独立的松手或取消仍会生效。不要依赖应用穿插注册的同阶段窗口监听器与绑定之间的相对位置，也不要依赖文档隐藏监听器和手势取消回调的先后关系。见[顺序说明](gestures.md#web-移动事件顺序)。
 - [#68](https://github.com/RunWorldZBL/better-drag/issues/68) 使用 dev.3 与 dev.4 的同环境对照，单列松手、创建和销毁。历史 dev.2 与 dev.3 的比较可查[原版说明](https://github.com/RunWorldZBL/better-drag/blob/d137f3b7ad88811d8c305665723cc8940c6c00f7/docs/performance.md)。
 
 ## 1.0.0-dev.3
 
 本次私有预览针对大量空闲手势绑定与长列表排序优化。接口、默认移动方向、阈值与物理参数保持不变。迁移时替换压缩包并重新安装。需要回退时使用原 dev.2 的文档和匹配工件。
 
-- [#54](https://github.com/RunWorldZBL/better-drag/issues/54) 相同文档中的 `gestures()` 只向活动触点分发移动。库内嵌套绑定按创建顺序执行，保留原生回调边界。应用穿插注册的 `window` 捕获阶段监听与不同绑定之间的相对位置可能改变。需要优先截获时，先于首个绑定注册或使用 `accept`。详见[事件顺序](gestures.md#web-移动事件顺序)。
-- [#55](https://github.com/RunWorldZBL/better-drag/issues/55) 排序时按需读取行位置，保留动态布局检查。默认标记在合适时复用，自定义插入函数仍接收整份位置快照。接收回调更改间隙后重新校验范围和树层级。长列表可结合[虚拟窗口](dnd.md#state-and-virtual-windows)。
-- 测量方法见[规模对照](performance-scale.md)、[主屏刷新与输入](performance-display.md)及[同任务比较](../tests/comparisons/README.md)。请用相同场景与版本复测，桌面帧间隔不能代表用户手机的触摸延迟。
+- [#54](https://github.com/RunWorldZBL/better-drag/issues/54) 相同文档中的 `gestures()` 只向活动触点分发移动。库内嵌套绑定按创建顺序执行，保留原生回调边界。应用穿插注册的 `window` 捕获阶段监听与不同绑定之间的相对位置可能改变。需要优先截获时，先于首个绑定注册或使用 `accept`。详见[事件顺序](https://github.com/RunWorldZBL/better-drag/blob/d137f3b7ad88811d8c305665723cc8940c6c00f7/docs/gestures.md#web-移动事件顺序)。
+- [#55](https://github.com/RunWorldZBL/better-drag/issues/55) 排序时按需读取行位置，保留动态布局检查。默认标记在合适时复用，自定义插入函数仍接收整份位置快照。接收回调更改间隙后重新校验范围和树层级。长列表可结合[虚拟窗口](https://github.com/RunWorldZBL/better-drag/blob/d137f3b7ad88811d8c305665723cc8940c6c00f7/docs/dnd.md#state-and-virtual-windows)。
+- 测量方法见[规模对照](https://github.com/RunWorldZBL/better-drag/blob/d137f3b7ad88811d8c305665723cc8940c6c00f7/docs/performance-scale.md)、[主屏刷新与输入](https://github.com/RunWorldZBL/better-drag/blob/d137f3b7ad88811d8c305665723cc8940c6c00f7/docs/performance-display.md)及[同任务比较](https://github.com/RunWorldZBL/better-drag/blob/d137f3b7ad88811d8c305665723cc8940c6c00f7/tests/comparisons/README.md)。请用相同场景与版本复测，桌面帧间隔不能代表用户手机的触摸延迟。
 
 ## 1.0.0-dev.2
 
@@ -36,7 +36,7 @@
 - [`flush(key)` 和 `whenIdle(key)`](tools.md) 可以只处理一个对象。松手时立即放行特定键，不提前放行其他控件。已取消但尚未返回的工作仍占并发槽位。省略键保持全队列语义。
 - 修复连续同步失败时递归派发可能耗尽调用栈的问题。回归用例按顺序处理 3,000 个错误和一个随后提交的有效请求。按键索引排队任务和等待者，另测 3,000 个键的替换、取消与完成次序。
 
-另附[两小时驻留报告](performance.md#两小时驻留)，包含对照页、采样原始值和卸载结果。该负载覆盖核心、Web 和手势，未测排序、投放或异步预览。
+另附[两小时驻留报告](https://github.com/RunWorldZBL/better-drag/blob/b0c2d2e988724a920f74725a5bc682a4494a9f49/docs/performance.md#两小时驻留)，包含对照页、采样原始值和卸载结果。该负载覆盖核心、Web 和手势，未测排序、投放或异步预览。
 
 升级时同时更换项目中的安装包和依赖版本，重新安装。保留原行为无需修改调用。要启用触摸专用把手，先在行内提供相应元素，并给列表保留原生滚动的空间。对需要立即刷新的控件，为每个交互对象使用稳定的队列键。
 
