@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { verify } from '../../tests/comparisons/report.mjs'
-import { checkBaseline, checkPair } from './budgets.mjs'
+import { checkBaseline, checkLifecycle, checkPair } from './budgets.mjs'
 import { analyzePanel, validateScreen } from './display.mjs'
 import { panelFiles, tasks } from './panel-run.mjs'
 import { verifyReleases } from './release-run.mjs'
@@ -18,6 +18,7 @@ export function verifyPair(row, rounds, steps) {
     assert.deepEqual(summary, summarize(samples))
   }
   checkPair(row)
+  checkLifecycle(row)
 }
 
 export async function verifyPanels(panels, sources) {

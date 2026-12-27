@@ -89,3 +89,16 @@ test('corrupted, partial and null measurements cannot silently become zero-cost 
     checkPair({ kind: 'pan', count: 1000, before: { p95: 0 }, after: { p95: 0 } }),
   )
 })
+
+test('large pan moves retain the measured dev.3 gain without another 25% cut each release', async () => {
+  const { checkPair } = await import('../../tools/performance/budgets.mjs')
+  for (const count of [1000, 10000]) {
+    const compare = (baseline, candidate) =>
+      checkPair({ kind: 'pan', count, before: { p95: baseline }, after: { p95: candidate } })
+    compare(0.2, 0.2)
+    compare(0.2, 0.4)
+    assert.throws(() => compare(0.2, 0))
+    assert.throws(() => compare(0.1, 0.4))
+    assert.throws(() => compare(1, 0.5))
+  }
+})
