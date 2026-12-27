@@ -358,7 +358,11 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
         watch()
         // Install on the press so a new press cannot see a capture loss
         // already being delivered to another binding of the same element.
+        // A scripted replacement may reuse a physical ID before its native
+        // pointerup has finished releasing hardware capture.
+        const native = e.isTrusted
         const onLoss = (event: Event) => {
+          if (event.isTrusted && !native) return
           if (event.target === element && (event as PointerEvent).pointerId === id)
             lost(id, 'lostcapture')
         }
