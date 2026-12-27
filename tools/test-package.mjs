@@ -78,7 +78,17 @@ if(typeof document!=='undefined')drag('.box', options)
     const blocks = Array.from(input.matchAll(/^`{3}(tsx?)\n([\s\S]*?)^`{3}/gm))
     if (path.startsWith('README')) {
       const packed = readFileSync(join(dir, path), 'utf8')
-      assert.ok(!packed.includes('](docs/'))
+      for (const [, target] of input.matchAll(
+        /\]\(((?:docs\/|tests\/|reports\/|GLOSSARY\.md)[^)]*)\)/g,
+      )) {
+        if (target.startsWith('docs/brand/')) continue
+        assert.ok(
+          packed.includes(
+            `](https://github.com/RunWorldZBL/better-drag/blob/${info.revision}/${target})`,
+          ),
+          `Unresolved link in ${path}: ${target}`,
+        )
+      }
       // GitHub hosts the media. The tarball must retain the playable destinations
       // without linking to brand assets that are absent from the installed package.
       const cards = Array.from(
