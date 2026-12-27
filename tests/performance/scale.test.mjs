@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { checkLive } from '../../tools/performance/budgets.mjs'
 import { summarize } from '../../tools/performance/scale.mjs'
 
 test('scale percentiles pool the move samples, retaining slow tails and timer zeros', () => {
@@ -40,6 +41,7 @@ test('quick scale smoke measures real browser input for all public paths', async
   const report = await benchmark({ quick: true })
   assert.equal(report.mode, 'quick')
   assert.equal(report.scenarios.length, 15)
+  checkLive(report.scenarios)
   for (const { before, after } of report.scenarios) {
     assert.equal(before, undefined)
     assert.equal(after.samples, 12)
