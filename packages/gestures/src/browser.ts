@@ -25,21 +25,25 @@ export interface GestureBinding {
 // away from the first (innermost) binding that accepted the press.
 const captured = new WeakSet<PointerEvent>()
 
-interface ActiveContact {
+type Route = number | 'session'
+
+// Each press and interruptible session gets its own token, even when the
+// pointer ID and the binding are the same. An old token is never revived.
+interface Recipient {
   order: number
-  handle: ((event: PointerEvent) => void) | undefined
+  handle: ((event: Event) => void) | undefined
 }
 
 // WindowProxy identity survives iframe navigation, but its listeners do not.
-const contactsByDocument = new WeakMap<Document, ReturnType<typeof createContacts>>()
+const routesByDocument = new WeakMap<Document, ReturnType<typeof createRoutes>>()
 
 // Keep a small, fixed number of native registration positions for ordinary nested
 // layouts. Later bindings share the last position and fan out only while overlapping.
 const eagerListeners = 4
 
-function createContacts(doc: Document, view: Window & typeof globalThis) {
-  const routes = new Map<number, ActiveContact[]>()
-  const pending = new WeakMap<PointerEvent, ActiveContact[]>()
+function createRoutes(doc: Document, view: Window & typeof globalThis) {
+  const routes = new Map<Route, Recipient[]>()
+  const pending = new WeakMap<Event, Recipient[]>()
   const listeners: AbortController[] = []
   let next = 0
   // Native callbacks preserve error reporting, propagation and microtask checkpoints.
@@ -47,9 +51,11 @@ function createContacts(doc: Document, view: Window & typeof globalThis) {
   function grow(size: number) {
     while (listeners.length < size) {
       const index = listeners.length
-      const dispatch = (event: PointerEvent) => {
+      const dispatch = (event: Event) => {
         if (index === 0) {
-          const route = routes.get(event.pointerId)
+          const route = routes.get(
+            event.type.startsWith('pointer') ? (event as PointerEvent).pointerId : 'session',
+          )
           if (route) pending.set(event, route)
           else pending.delete(event)
         }
@@ -57,8 +63,12 @@ function createContacts(doc: Document, view: Window & typeof globalThis) {
       }
       const listener = new view.AbortController()
       listeners.push(listener)
-      for (const type of ['pointermove', 'pointerup', 'pointercancel'] as const)
-        view.addEventListener(type, dispatch, { capture: true, signal: listener.signal })
+      const { signal } = listener
+      for (const type of ['pointermove', 'pointerup', 'pointercancel'])
+        view.addEventListener(type, dispatch, { capture: true, signal })
+      for (const type of ['blur', 'pagehide', 'keydown'])
+        view.addEventListener(type, dispatch, { signal })
+      doc.addEventListener('visibilitychange', dispatch, { signal })
     }
   }
   function trim(size: number) {
@@ -71,12 +81,12 @@ function createContacts(doc: Document, view: Window & typeof globalThis) {
       if (order < eagerListeners) grow(order + 1)
       return order
     },
-    add(id: number, contact: ActiveContact) {
+    add(id: Route, contact: Recipient) {
       // Presses bubble from inside out, but active contacts follow original binding order.
       const active = routes.get(id)?.filter((entry) => entry.handle) ?? []
       active.push(contact)
       active.sort((a, b) => a.order - b.order)
-      const route: ActiveContact[] = []
+      const route: Recipient[] = []
       for (const entry of active) {
         const position = Math.min(entry.order, eagerListeners - 1)
         route[Math.max(position, route.length)] = entry
@@ -84,7 +94,7 @@ function createContacts(doc: Document, view: Window & typeof globalThis) {
       grow(route.length)
       routes.set(id, route)
     },
-    remove(id: number, contact: ActiveContact) {
+    remove(id: Route, contact: Recipient) {
       // Invalidate this press even in a dispatch already in progress.
       contact.handle = undefined
       if (routes.get(id)?.some((entry) => entry.handle)) return
@@ -93,7 +103,7 @@ function createContacts(doc: Document, view: Window & typeof globalThis) {
     },
     dispose() {
       trim(0)
-      contactsByDocument.delete(doc)
+      routesByDocument.delete(doc)
     },
   }
 }
@@ -105,7 +115,7 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
   if (!view) throw new Error('Expected a document with a window')
   const abort = new view.AbortController()
   const { signal } = abort
-  const contacts = new Map<number, ActiveContact>()
+  const contacts = new Map<number, Recipient>()
   let timer: number | undefined
   let box: GestureRect | undefined
   const readBounds = () => box ?? element.getBoundingClientRect()
@@ -123,12 +133,35 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
         return options.local ? { x: 0, y: 0, width: rect.width, height: rect.height } : rect
       }),
   })
-  const routes = contactsByDocument.get(doc) ?? createContacts(doc, view)
-  contactsByDocument.set(doc, routes)
+  const routes = routesByDocument.get(doc) ?? createRoutes(doc, view)
+  routesByDocument.set(doc, routes)
   const order = routes.register()
-  function handle(e: PointerEvent) {
+  let session: Recipient | undefined
+  let processing = 0
+  function handle(event: Event) {
+    const e = event as PointerEvent
     if (e.type === 'pointercancel') lost(e.pointerId, 'pointercancel')
     else pointer(e, e.type === 'pointerup' ? 'up' : 'move')
+  }
+  function onInterrupt(e: Event) {
+    if (e.type === 'keydown') {
+      if ((e as KeyboardEvent).key === 'Escape') cancel('escape')
+    } else if (e.type === 'visibilitychange') {
+      if (doc.hidden) cancel('hidden')
+    } else cancel(e.type)
+  }
+  function watch() {
+    if (session || signal.aborted) return
+    session = { order, handle: onInterrupt }
+    routes.add('session', session)
+  }
+  function unwatch() {
+    if (session) routes.remove('session', session)
+    session = undefined
+  }
+  // Nested input may still create a double-tap deadline when the queue drains.
+  function retireIfIdle() {
+    if (!processing && !contacts.size && timer === undefined) unwatch()
   }
   routes.count++
   function position(e: MouseEvent) {
@@ -141,17 +174,24 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
     contacts.delete(id)
     routes.remove(id, contact)
     if (element.hasPointerCapture(id)) element.releasePointerCapture(id)
-    if (!contacts.size) box = undefined
+    if (!contacts.size) {
+      box = undefined
+      retireIfIdle()
+    }
   }
   function clear() {
+    unwatch()
     view?.clearTimeout(timer)
     timer = undefined
     for (const id of contacts.keys()) release(id)
   }
   function run(action: () => void) {
+    processing++
     try {
+      watch()
       action()
       view?.clearTimeout(timer)
+      timer = undefined
       const time = model.nextDeadline()
       if (!signal.aborted && time !== undefined)
         timer = view?.setTimeout(
@@ -161,6 +201,9 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
     } catch (error) {
       clear()
       throw error
+    } finally {
+      processing--
+      retireIfIdle()
     }
   }
   function cancel(reason?: string) {
@@ -194,6 +237,7 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
         if (signal.aborted || contacts.has(id)) return
         if (!contacts.size) box = rect
       }
+      watch()
       const contact = { order, handle }
       contacts.set(id, contact)
       routes.add(id, contact)
@@ -213,22 +257,6 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
     'lostpointercapture',
     (e) => {
       if (e.target === element) lost((e as PointerEvent).pointerId, 'lostcapture')
-    },
-    { signal },
-  )
-  view.addEventListener('blur', () => cancel('blur'), { signal })
-  view.addEventListener('pagehide', () => cancel('pagehide'), { signal })
-  view.addEventListener(
-    'keydown',
-    (e) => {
-      if (e.key === 'Escape') cancel('escape')
-    },
-    { signal },
-  )
-  doc.addEventListener(
-    'visibilitychange',
-    () => {
-      if (doc.hidden) cancel('hidden')
     },
     { signal },
   )
