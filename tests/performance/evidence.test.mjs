@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
@@ -56,6 +57,10 @@ test('publishing evidence requires the same measured pair across performance job
   await verifyScale(good)
   for (const mutate of [
     (p) => (p.sources.after.revision = '416cebaadf3bcfd97dbc56961a7df31025655eb2'),
+    (p) => (p.sources.after.version = p.sources.before.version),
+    (p) => (p.sources.before.version = p.sources.after.version),
+    (p) => (p.sources.before.runtimeSha256 = p.sources.after.runtimeSha256),
+    (p) => (p.sources.before.clean = false),
     (p) => (p.sources.before.revision = p.sources.after.revision),
     (p) => (p.sources.after.runtimeSha256 = p.sources.before.runtimeSha256),
     (p) => (p.sources.after.clean = false),
@@ -79,6 +84,8 @@ test('open-source comparisons use the same releases, keep all workload groups an
   verifyPeers(data, sources)
   for (const change of [
     (p) => (p.subjects.candidate.revision = p.subjects.baseline.revision),
+    (p) => (p.subjects.baseline.sourceDigest = p.subjects.candidate.sourceDigest),
+    (p) => (p.subjects.baseline.version = p.subjects.candidate.version),
     (p) => (p.methodDigest = 'f'.repeat(64)),
     (p) => (p.quick = true),
     (p) => (p.runs[0].releases = 0),
@@ -91,6 +98,21 @@ test('open-source comparisons use the same releases, keep all workload groups an
     change(x)
     assert.throws(() => verifyPeers(x, sources))
   }
+})
+
+test('matching historical reports cannot certify the new release', async () => {
+  const { verifyScale, verifyPeers } = await import('../../tools/performance/evidence.mjs')
+  const historical = (name) =>
+    JSON.parse(
+      execFileSync('git', [
+        'show',
+        `d137f3b7ad88811d8c305665723cc8940c6c00f7:reports/${name}.json`,
+      ]),
+    )
+  const scale = historical('scale')
+  const comparison = historical('comparison')
+  assert.throws(() => verifyPeers(comparison, scale.sources), /baseline/)
+  await assert.rejects(verifyScale(scale), /baseline/)
 })
 
 test('the complete report suite ties the release, sources, devices and scenarios together', async () => {
