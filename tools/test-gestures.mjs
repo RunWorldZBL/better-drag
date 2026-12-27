@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { build } from 'vite'
+import { verifyReentry } from '../tests/gesture-browser/reentry.mjs'
 
 const result = await build({
   configFile: false,
@@ -446,6 +447,8 @@ try {
     ['parent', 'cancel', 20],
     ['current', 'cancel', 30],
   ])
+  assert.deepEqual(errors, [])
+  await verifyReentry(page)
   assert.deepEqual(errors, [])
   console.log('Gesture browser checks passed', browser.version())
 } finally {
