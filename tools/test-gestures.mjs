@@ -158,6 +158,123 @@ try {
     (await read()).map((e) => e.key),
     ['tap'],
   )
+  // A completed first tap may still be waiting for a second one. Interruptions
+  // must discard that candidate, and a later tap should still expire normally.
+  for (const reason of ['escape', 'blur', 'pagehide', 'hidden']) {
+    const trace = await page.evaluate(async (reason) => {
+      const { gestures, send } = window
+      const pad = document.querySelector('main')
+      const trace = []
+      const binding = gestures(pad, {
+        mode: 'exclusive',
+        recognizers: ['wheel', { name: 'doubleTap', interval: 60 }, 'tap'],
+        onGesture(e) {
+          if (e.name === 'wheel') tap(10)
+          else trace.push([e.name, e.center.x])
+        },
+      })
+      function tap(x) {
+        send(pad, 'down', x)
+        send(pad, 'up', x)
+      }
+      // This tap is queued until the outer wheel callback returns.
+      if (reason === 'blur') pad.dispatchEvent(new WheelEvent('wheel', { deltaY: 20 }))
+      else tap(10)
+      if (reason === 'escape') window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      else if (reason === 'hidden') {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+        try {
+          document.dispatchEvent(new Event('visibilitychange'))
+        } finally {
+          delete document.hidden
+        }
+      } else window.dispatchEvent(new Event(reason))
+      tap(12)
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      binding.destroy()
+      return trace
+    }, reason)
+    assert.deepEqual(trace, [['tap', 12]], reason)
+  }
+  // An interruption can synchronously start several previously idle bindings.
+  // Existing later bindings see that interruption. Newly registered ones do not.
+  const reentered = await page.evaluate(() => {
+    const { gestures, send } = window
+    const pad = document.querySelector('main')
+    const other = document.createElement('div')
+    document.body.append(other)
+    const trace = []
+    const handles = Array.from({ length: 100 }, () => gestures(document.createElement('div')))
+    const failure = new Error('interruption failed')
+    window.addEventListener(
+      'error',
+      (e) => {
+        if (e.error === failure) {
+          e.preventDefault()
+          trace.push(['b', 'error'])
+        }
+      },
+      { once: true },
+    )
+    function bind(name) {
+      handles.push(
+        gestures(other, {
+          recognizers: ['multi'],
+          onGesture(e) {
+            trace.push([name, e.reason ?? e.phase])
+            if (name === 'b' && e.reason === 'blur') throw failure
+          },
+        }),
+      )
+    }
+    handles.push(
+      gestures(pad, {
+        recognizers: ['multi'],
+        onGesture(e) {
+          if (e.reason === 'blur') {
+            companion.cancel()
+            bind('new')
+            send(other, 'down', 10)
+          }
+        },
+      }),
+    )
+    const companion = gestures(pad)
+    handles.push(companion)
+    for (const name of ['a', 'b', 'c']) bind(name)
+    send(pad, 'down', 0)
+    window.dispatchEvent(new Event('blur'))
+    send(other, 'up', 10)
+    for (const handle of handles) handle.destroy()
+    other.remove()
+    return trace
+  })
+  assert.deepEqual(reentered, [
+    ['a', 'start'],
+    ['b', 'start'],
+    ['c', 'start'],
+    ['new', 'start'],
+    ['a', 'blur'],
+    ['b', 'blur'],
+    ['b', 'error'],
+    ['c', 'blur'],
+    ['new', 'end'],
+  ])
+  const interruptedWheel = await page.evaluate(() => {
+    const pad = document.querySelector('main')
+    const trace = []
+    const binding = window.gestures(pad, {
+      recognizers: ['wheel', 'wheel'],
+      onGesture(e) {
+        trace.push(e.name)
+        window.dispatchEvent(new Event('blur'))
+      },
+    })
+    pad.dispatchEvent(new WheelEvent('wheel', { deltaY: 20 }))
+    binding.destroy()
+    return trace
+  })
+  assert.deepEqual(interruptedWheel, ['wheel'])
   const measured = await page.evaluate(() => {
     const { gestures, send } = window
     const pad = document.createElement('div')

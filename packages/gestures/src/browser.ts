@@ -42,17 +42,50 @@ const eagerListeners = 4
 function createEvents(doc: Document, view: Window & typeof globalThis) {
   const routes = new Map<Route, Recipient[]>()
   const pending = new WeakMap<Event, Recipient[]>()
+  const cursors = new WeakMap<Event, { last: number; limit: number; tail: number }>()
   const listeners: AbortController[] = []
   let next = 0
+  // Follow registration order even if a callback starts a later binding. A binding
+  // created during dispatch must wait, and each existing binding gets at most one turn.
+  function dispatchSession(event: Event, index: number) {
+    if (index === 0) cursors.set(event, { last: -1, limit: next, tail: listeners.length - 1 })
+    const cursor = cursors.get(event)
+    if (!cursor) return
+    if (index < eagerListeners - 1) {
+      routes.get('session')?.[index]?.handle?.(event)
+      return
+    }
+    // A reentrant press can activate more existing bindings than there were native
+    // callbacks when dispatch began. Only the final listener drains the overflow.
+    while (cursor.last < cursor.limit) {
+      const entry = routes
+        .get('session')
+        ?.find(
+          (target) =>
+            target?.handle && target.order > cursor.last && target.order >= eagerListeners - 1,
+        )
+      if (!entry || entry.order >= cursor.limit) return
+      cursor.last = entry.order
+      if (index !== cursor.tail) return entry.handle?.(event)
+      try {
+        entry.handle?.(event)
+      } catch (error) {
+        if (typeof view.reportError === 'function') view.reportError(error)
+        else
+          view.queueMicrotask(() => {
+            throw error
+          })
+      }
+    }
+  }
   // Native callbacks preserve error reporting, propagation and microtask checkpoints.
-  // Every listener sees the same route even when a prior callback starts a new press.
   function grow(size: number) {
     while (listeners.length < size) {
       const index = listeners.length
       const dispatch = (event: Event) => {
+        if (event.type !== 'pointermove') return dispatchSession(event, index)
         if (index === 0) {
-          const key = event.type === 'pointermove' ? (event as PointerEvent).pointerId : 'session'
-          const route = routes.get(key)
+          const route = routes.get((event as PointerEvent).pointerId)
           if (route) pending.set(event, route)
           else pending.delete(event)
         }
@@ -60,8 +93,12 @@ function createEvents(doc: Document, view: Window & typeof globalThis) {
       }
       const listener = new view.AbortController()
       listeners.push(listener)
+      const { signal } = listener
       for (const type of ['pointermove', 'pointerup', 'pointercancel'])
-        view.addEventListener(type, dispatch, { capture: true, signal: listener.signal })
+        view.addEventListener(type, dispatch, { capture: true, signal })
+      for (const type of ['blur', 'pagehide', 'keydown'])
+        view.addEventListener(type, dispatch, { signal })
+      doc.addEventListener('visibilitychange', dispatch, { signal })
     }
   }
   function trim(size: number) {
@@ -71,7 +108,7 @@ function createEvents(doc: Document, view: Window & typeof globalThis) {
     count: 0,
     register() {
       const order = next++
-      if (order < eagerListeners) grow(order + 1)
+      if (order <= eagerListeners) grow(order + 1)
       return order
     },
     add(id: Route, contact: Recipient) {
@@ -84,7 +121,7 @@ function createEvents(doc: Document, view: Window & typeof globalThis) {
         const position = Math.min(entry.order, eagerListeners - 1)
         route[Math.max(position, route.length)] = entry
       }
-      grow(route.length)
+      grow(route.length + (id === 'session' && next > eagerListeners ? 1 : 0))
       routes.set(id, route)
     },
     remove(id: Route, contact: Recipient) {
@@ -92,7 +129,11 @@ function createEvents(doc: Document, view: Window & typeof globalThis) {
       contact.handle = undefined
       if (routes.get(id)?.some((entry) => entry.handle)) return
       routes.delete(id)
-      if (!routes.size) trim(eagerListeners)
+      // Keep the current dispatch's final listener through synchronous reentry.
+      if (!routes.size && listeners.length > eagerListeners + 1)
+        view.queueMicrotask(() => {
+          if (!routes.size) trim(eagerListeners + 1)
+        })
     },
     dispose() {
       trim(0)
@@ -110,6 +151,7 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
   const { signal } = abort
   const contacts = new Map<number, Recipient>()
   let timer: number | undefined
+  let processing = 0
   let box: GestureRect | undefined
   const readBounds = () => box ?? element.getBoundingClientRect()
   const clock = () => view.performance.now()
@@ -132,14 +174,27 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
   const move = (e: Event) => pointer(e as PointerEvent, 'move')
   const session: Recipient = { order, handle: undefined }
   function onSession(e: Event) {
-    const event = e as PointerEvent
-    if (e.type === 'pointerup') pointer(event, 'up')
-    else lost(event.pointerId, 'pointercancel')
+    if (e.type === 'pointerup') pointer(e as PointerEvent, 'up')
+    else if (e.type === 'pointercancel') lost((e as PointerEvent).pointerId, 'pointercancel')
+    else if (e.type === 'keydown') {
+      if ((e as KeyboardEvent).key === 'Escape') cancel('escape')
+    } else if (e.type === 'visibilitychange') {
+      if (doc.hidden) cancel('hidden')
+    } else cancel(e.type)
   }
   function watch() {
     if (session.handle) return
     events.add('session', session)
     session.handle = onSession
+  }
+  function unwatchIfIdle() {
+    // Nested samples may not establish their double-tap deadline until the outer
+    // input completes. Stay interruptible for the entire queue and pending timer.
+    if (
+      session.handle &&
+      (signal.aborted || (!processing && !contacts.size && timer === undefined))
+    )
+      events.remove('session', session)
   }
   events.count++
   function position(e: MouseEvent) {
@@ -154,18 +209,23 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
     if (element.hasPointerCapture(id)) element.releasePointerCapture(id)
     if (!contacts.size) {
       box = undefined
-      events.remove('session', session)
+      unwatchIfIdle()
     }
   }
   function clear() {
     view?.clearTimeout(timer)
     timer = undefined
     for (const id of contacts.keys()) release(id)
+    unwatchIfIdle()
   }
   function run(action: () => void) {
+    processing++
     try {
+      // Wheel and timer callbacks can also cancel synchronously without a contact.
+      if (!signal.aborted) watch()
       action()
       view?.clearTimeout(timer)
+      timer = undefined
       const time = model.nextDeadline()
       if (!signal.aborted && time !== undefined)
         timer = view?.setTimeout(
@@ -175,6 +235,9 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
     } catch (error) {
       clear()
       throw error
+    } finally {
+      processing--
+      unwatchIfIdle()
     }
   }
   function cancel(reason?: string) {
@@ -228,22 +291,6 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
     'lostpointercapture',
     (e) => {
       if (e.target === element) lost((e as PointerEvent).pointerId, 'lostcapture')
-    },
-    { signal },
-  )
-  view.addEventListener('blur', () => cancel('blur'), { signal })
-  view.addEventListener('pagehide', () => cancel('pagehide'), { signal })
-  view.addEventListener(
-    'keydown',
-    (e) => {
-      if (e.key === 'Escape') cancel('escape')
-    },
-    { signal },
-  )
-  doc.addEventListener(
-    'visibilitychange',
-    () => {
-      if (doc.hidden) cancel('hidden')
     },
     { signal },
   )
