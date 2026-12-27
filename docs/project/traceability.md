@@ -4,6 +4,8 @@
 
 两仓共 43 项。官网负责 Q28、Q35–Q40、Q42 和 Q43，其他由库仓负责。每个 Q 对应一张验收票，修复另行跟踪。**当前状态以 GitHub 工单为准。** 点击行为查看全部断言、关联缺陷及最新复验结果。
 
+**2026-12-27 修订**　[Q39 语言选择顺序](decisions.md#q39-语言选择顺序)取代下表的默认英文规则。[库仓 #51](https://github.com/RunWorldZBL/better-drag/issues/51) 记录决策变更，[官网 #53](https://github.com/RunWorldZBL/better-drag-docs/issues/53) 跟踪首页自动匹配、手动偏好、分享链接和英文回退的复验。
+
 2026-12-27 对私有预览 `1.0.0-dev.1` 做事后核查。下表固定指向[库 b0c2d2e](https://github.com/RunWorldZBL/better-drag/commit/b0c2d2e988724a920f74725a5bc682a4494a9f49)和[官网 ee38f0d](https://github.com/RunWorldZBL/better-drag-docs/commit/ee38f0da086e43fb8fe129399f05bc6a4b221cca)，便于重现修复前的行为。历史没有逐票派工记录。补录日期不代表原实现或验收日期。
 
 | 决定 | 验收票与目标 | 原实现 | 验证入口 | 关联任务与边界 |
