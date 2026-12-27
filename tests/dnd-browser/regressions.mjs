@@ -110,6 +110,72 @@ export async function regressions({
     )
     await clean()
   })
+  await check(
+    'stable default marker and fresh custom insert and placeholder on every move',
+    async () => {
+      await fresh(board)
+      await page.evaluate(() => {
+        const { sortable, log } = window.dnd
+        let first
+        sortable(document.querySelector('#a'), {
+          group: 'board',
+          autoScroll: false,
+          onMove(_, drop) {
+            const line = document.querySelector('[data-bd-placeholder]')
+            first ??= line
+            log.push([drop.index, line === first, line.getBoundingClientRect().top])
+          },
+        })
+        sortable(document.querySelector('#b'), {
+          group: 'board',
+          insert(_, rects) {
+            log.push(rects.map((r) => r.height))
+            return rects.length
+          },
+          placeholder(drop) {
+            log.push([
+              'custom',
+              drop.index,
+              document.querySelector('[data-bd-placeholder]') === null,
+            ])
+            return document.createElement('hr')
+          },
+        })
+      })
+      await down()
+      await page.mouse.move(60, 95)
+      await page.mouse.move(60, 96)
+      await page.locator('#a').evaluate((el) => {
+        el.children[1].style.height = '48px'
+      })
+      await page.mouse.move(60, 97)
+      await page.mouse.move(280, 25)
+      await page.locator('#b').evaluate((el) => {
+        const row = document.createElement('div')
+        row.textContent = 'E'
+        row.style.height = '30px'
+        el.prepend(row)
+      })
+      await page.mouse.move(280, 26)
+      await up()
+      assert.deepEqual(await trace(), [
+        [2, true, 100],
+        [2, true, 100],
+        [2, true, 108],
+        [40],
+        ['custom', 1, true],
+        [1, false, 60],
+        [30, 40],
+        ['custom', 2, true],
+        [2, false, 90],
+        [30, 40],
+        ['custom', 2, true],
+        [2, false, 90],
+      ])
+      assert.equal(await order('b'), 'EDA')
+      await clean()
+    },
+  )
   for (const hook of ['count', 'index', 'selected', 'canDrag']) {
     await check(`throwing ${hook} releases the document`, async () => {
       await fresh(rows)
