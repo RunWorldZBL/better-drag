@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { verify } from '../../tests/comparisons/report.mjs'
@@ -179,7 +180,60 @@ export async function verifyStandalone(performance, soak, environment) {
   await verifySoak(soak, true)
 }
 
+// #68 recorded the choice of a complete run, not independent percentiles.
+// Hash each four-file sequence in sampling order. The physical display and
+// the continuous soak are separate experiments, checked by verifyReports.
+const runs = {
+  c: '39f227ec96dd48fcfd983329a7249874b5a9d2498564d9e70196aab156cdfff1',
+  d: '84fcfd0a29298a2240b96d94ee352ae1bc3fb05b5721f82cc012934e321a254e',
+  e: 'd83c27197f382cb8a83abf9e1cb1b6c0243bc5acdabb3de0cfcd506dfb592096',
+}
+
+export async function verifyReplications(read = readFileSync) {
+  let last = 0
+  const medians = []
+  const source = await sourceDigest()
+  let reference
+  for (const [id, expected] of Object.entries(runs)) {
+    const prefix = id === 'e' ? 'reports/' : `docs/performance-evidence/26f545c-${id}-`
+    const digest = createHash('sha256')
+    const reports = ['performance', 'scale', 'release-cost', 'comparison'].map((name) => {
+      const bytes = read(`${prefix}${name}.json`)
+      digest.update(bytes)
+      const report = JSON.parse(bytes)
+      const date = timestamp(report.recordedAt)
+      assert.ok(date > last, `A complete run must be chronological: ${id} ${name}`)
+      last = date
+      return report
+    })
+    assert.equal(digest.digest('hex'), expected, `Run ${id} digest mismatch`)
+    const [basic, scale, releases, peers] = reports
+    reference ??= reports
+    for (const [i, report] of reports.entries())
+      assert.deepEqual(report.environment, reference[i].environment)
+    assert.deepEqual(scale.sources, reference[1].sources)
+    checkBaseline(basic)
+    assert.equal(basic.sourceDigest, source)
+    verifyEnvironment(basic, scale.environment, basic.chrome.version)
+    await verifyReleases(releases, scale.sources)
+    verifyPeers(peers, scale.sources)
+    const pan = scale.scenarios.find((row) => row.kind === 'pan' && row.count === 1000)
+    if (id === 'c') {
+      // C must still expose precisely the original overrun, with every
+      // other row and all stroke-level measurements independently checked.
+      await assert.rejects(verifyScale(scale), /pan × 1000 median destroyMs:/)
+      for (const row of scale.scenarios) if (row !== pan) verifyPair(row, scale.rounds, scale.steps)
+    } else await verifyScale(scale)
+    const values = pan.after.rounds.map((r) => r.destroyMs).sort((a, b) => a - b)
+    medians.push({ id, value: (values[1] + values[2]) / 2 })
+  }
+  const middle = medians.sort((a, b) => a.value - b.value)[1].id
+  assert.equal(middle, 'e', 'Expected the complete middle run in reports/')
+  return middle
+}
+
 export async function verifyReports(baselineDirectory) {
+  await verifyReplications()
   const scale = await verifyComparisons(baselineDirectory)
   await verifyStandalone(load('performance'), load('soak'), scale.environment)
   return scale.sources
