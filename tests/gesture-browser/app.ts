@@ -80,3 +80,17 @@ function expire() {
   binding.destroy()
 }
 Object.assign(window, { double, expire })
+
+// Synthetic contacts do not have native capture. Deliver moves outside the pressed
+// element to exercise the same fallback path used when capture is unavailable.
+function send(element: Element, type: string, x: number, id = 501) {
+  element.dispatchEvent(
+    new PointerEvent(`pointer${type}`, {
+      pointerId: id,
+      clientX: x,
+      pointerType: 'touch',
+      bubbles: true,
+    }),
+  )
+}
+Object.assign(window, { gestures, send })

@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+
+test('stored scale samples cannot be replaced by a favourable percentile', async () => {
+  const { verifyPair } = await import('../../tools/performance/evidence.mjs')
+  const row = { kind: 'list', count: 100 }
+  const trial = {
+    work: [0, 0.1, 0.2, 0.6],
+    positions: [11, 17, 11, 5],
+    drop: 5,
+    target: 0,
+    stale: 0,
+    startMs: 2,
+    mountMs: 1,
+    destroyMs: 1,
+  }
+  const side = { rounds: [trial], samples: 4, p50: 0.1, p95: 0.6, p99: 0.6 }
+  const pair = { ...row, before: side, after: side }
+  verifyPair(pair, 1, 4)
+  for (const change of [
+    { p95: 0.1 },
+    { samples: 120 },
+    { rounds: [{ ...trial, drop: 4 }] },
+    { rounds: [trial, trial] },
+  ])
+    assert.throws(() => verifyPair({ ...pair, after: { ...side, ...change } }, 1, 4))
+})
+
+test('an archived screen mode requires both native observations and every browser scenario', async () => {
+  const { verifyPanels } = await import('../../tools/performance/evidence.mjs')
+  const panels = JSON.parse(readFileSync('reports/display.json', 'utf8'))
+  const sources = panels[0].sources
+  await verifyPanels(panels, sources)
+  for (const change of [
+    (p) => p.splice(1, 1),
+    (p) => (p[2].screen.after.modeHz = 60),
+    (p) => p[2].screen.before.pixelsWide++,
+    (p) => (p[1].screen.window.focused = false),
+    (p) => p[0].scenarios.splice(0, 1),
+    (p) => p[1].scenarios[0].frames.late++,
+    (p) => p[0].scenarios[0].runs[1].work.pop(),
+    (p) => (p[1].scenarios[1].runs[0].releases = []),
+    (p) => (p[1].sources.after.revision = 'f'.repeat(40)),
+  ]) {
+    const copy = structuredClone(panels)
+    change(copy)
+    await assert.rejects(verifyPanels(copy, sources))
+  }
+})
+
+test('publishing evidence requires the same measured pair across performance jobs', async () => {
+  const { verifyScale } = await import('../../tools/performance/evidence.mjs')
+  const read = () => JSON.parse(readFileSync('reports/scale.json', 'utf8'))
+  const good = read()
+  await verifyScale(good)
+  for (const mutate of [
+    (p) => (p.sources.after.revision = '416cebaadf3bcfd97dbc56961a7df31025655eb2'),
+    (p) => (p.sources.before.revision = p.sources.after.revision),
+    (p) => (p.sources.after.runtimeSha256 = p.sources.before.runtimeSha256),
+    (p) => (p.sources.after.clean = false),
+    (p) => p.scenarios.splice(1, 1),
+    (p) => (p.scenarios[1] = p.scenarios[0]),
+    (p) => (p.workloadSha256 = '0'.repeat(64)),
+    (p) => (p.mode = 'quick'),
+    (p) => p.scenarios[0].before.rounds[0].positions.pop(),
+    (p) => (p.scenarios[1].after.p95 += 0.1),
+  ]) {
+    const invalid = read()
+    mutate(invalid)
+    await assert.rejects(verifyScale(invalid))
+  }
+})
+
+test('open-source comparisons use the same releases, keep all workload groups and require a valid end', async () => {
+  const { verifyPeers } = await import('../../tools/performance/evidence.mjs')
+  const data = JSON.parse(readFileSync('reports/comparison.json', 'utf8'))
+  const { sources } = JSON.parse(readFileSync('reports/scale.json', 'utf8'))
+  verifyPeers(data, sources)
+  for (const change of [
+    (p) => (p.subjects.candidate.revision = p.subjects.baseline.revision),
+    (p) => (p.methodDigest = 'f'.repeat(64)),
+    (p) => (p.quick = true),
+    (p) => (p.runs[0].releases = 0),
+    (p) => p.runs[3].samples.pop(),
+    (p) => (p.summary[0].p95 = 999),
+    (p) => (p.subjects.interactjs.version = '0.0.0'),
+    (p) => (p.runs.at(-1).cpuRate = 1),
+  ]) {
+    const x = structuredClone(data)
+    change(x)
+    assert.throws(() => verifyPeers(x, sources))
+  }
+})
+
+test('the complete report suite ties the release, sources, devices and scenarios together', async () => {
+  const { verifyReports } = await import('../../tools/performance/evidence.mjs')
+  const { before, after } = await verifyReports()
+  assert.notEqual(before.version, after.version)
+  assert.notEqual(before.revision, after.revision)
+})
