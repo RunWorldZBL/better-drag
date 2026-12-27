@@ -48,3 +48,56 @@ test('quick scale smoke measures real browser input for all public paths', async
     assert.ok(after.p99 >= after.p95)
   }
 })
+
+// Give the same browser workload deliberately broken public bindings. The checker
+// must notice faults even if the correct final position is eventually reported.
+async function listTrial(t, adapter, steps) {
+  const { chromium } = await import('playwright-core')
+  const { trial } = await import('../../tools/performance/scale-run.mjs')
+  const { bundle } = await import('../../tools/performance/runtime.mjs')
+  const browser = await chromium.launch(
+    process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' },
+  )
+  t.after(() => browser.close())
+  const script = await bundle('.', 'dnd')
+  return trial(browser, { kind: 'list', count: 100 }, script + adapter, steps)
+}
+
+test('a warmup callback cannot stand in for the first recorded move', async (t) => {
+  await assert.rejects(
+    listTrial(
+      t,
+      `
+    const sortable = window.library.sortable
+    window.library = {sortable(el,opts) {
+      let moves = 0
+      return sortable(el,{...opts,onMove(drag,drop) {
+        if (++moves !== 9) opts.onMove(drag,drop)
+      }})
+    }}`,
+      96,
+    ),
+    /wrong offset|unexpected callback/,
+  )
+})
+
+test('rejects a leftover placeholder at release even if destroy eventually removes it', async (t) => {
+  await assert.rejects(
+    listTrial(
+      t,
+      `
+    const sortable = window.library.sortable
+    window.library = {sortable(el,opts) {
+      const marker=document.createElement('div')
+      marker.setAttribute('data-bd-placeholder','')
+      const handle=sortable(el,{...opts,onDrop(drop) {
+        document.body.append(marker)
+        opts.onDrop(drop)
+      }})
+      return {destroy(){ marker.remove();handle.destroy() }}
+    }}`,
+      12,
+    ),
+    /leftover overlay/,
+  )
+})

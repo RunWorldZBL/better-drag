@@ -13,7 +13,7 @@ main{position:relative;width:320px;height:800px;overflow:hidden}
 article{position:absolute;top:0;width:${kind === 'grid' ? 80 : 320}px;height:40px;touch-action:none}
 </style><main></main>`
 
-async function trial(browser, test, script, steps) {
+export async function trial(browser, test, script, steps) {
   const errors = []
   const page = await browser.newPage({ viewport, offline: true })
   page.on('pageerror', (e) => errors.push(e.message))
