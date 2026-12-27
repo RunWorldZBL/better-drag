@@ -52,6 +52,12 @@ model.destroy()
 - `cancel(reason?)` 中断所有触点并放弃待识别的双击，默认原因 `cancelled`。随后可以重新开始。`destroy()` 以 `destroyed` 取消并停止接收输入，可重复调用。卸载时宿主需停止自己的定时器。抛出异常的回调会中断当前输入，异常向调用方传播。
 - Web 通过 `accept(event)` 筛选新触点，默认只接受主按钮。自动处理指针捕获、`pointercancel`、`lostcapture`、`blur`、`hidden`、`pagehide` 和 `escape`。宿主主动卸载时调用 `destroy()` 释放捕获、计时器和监听器。React 中可于 effect 创建绑定，在 cleanup 调用其 `destroy`。
 
+### Web 移动事件顺序
+
+同一文档中的 `gestures()` 绑定共享一个 `window` 捕获阶段的 `pointermove` 监听。每次移动只通知已接受该触点的绑定，按绑定创建顺序同步调用。不要依赖两个绑定之间执行微任务。嵌套时，即使子元素先收到按下事件，先创建的父绑定也会先处理移动。回调中取消或销毁的触点随即退出分发。重新按下即使复用原编号，也只接收之后的移动。
+
+如果应用也在 `window` 捕获阶段监听 `pointermove`，共享监听的位置由首个绑定决定，直到最后一个绑定销毁。穿插在两次绑定之间注册的应用监听器会在这两个绑定之后运行。需要预先拦截输入时，应在首个绑定之前注册监听器，或用 `accept` 筛选按下事件。
+
 ## 识别与组合
 
 `recognizers` 默认 `['pan']`。每项可写名称或 `{ name, key, priority, when, ... }`。同名规则可用 `key` 区分。`when(frame)` 每次采样判断，已激活时返回 false 发出 `cancel`，原因 `condition`。除优先级外数值选项要求非负有限数。默认阈值是起点参数，需在目标设备验证。

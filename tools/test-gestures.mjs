@@ -126,6 +126,11 @@ try {
   await page.evaluate(() => window.multi(true))
   await touch('touchStart', [1, 60, 60])
   await touch('touchMove', [1, 120, 60])
+  // Presses bubble child-first. Moves must still reach the earlier parent binding first.
+  assert.deepEqual(
+    (await read()).filter((e) => e.name === 'multi' && e.source === 'move').map((e) => e.key),
+    ['multi', 'child'],
+  )
   const nestedId = (await read()).find((e) => e.key === 'child').id
   assert.equal(
     await page.evaluate((id) => document.querySelector('main div').hasPointerCapture(id), nestedId),
@@ -153,6 +158,188 @@ try {
     (await read()).map((e) => e.key),
     ['tap'],
   )
+  const ordering = await page.evaluate(() => {
+    const { gestures, send } = window
+    const pad = document.querySelector('main')
+    const trace = []
+    const observe = () => trace.push('observer')
+    const record = (name) => (e) => {
+      if (e.source === 'move') trace.push(name)
+    }
+    let nested = false
+    const first = gestures(pad, {
+      accept() {
+        if (!nested) {
+          nested = true
+          send(pad, 'down', 0)
+        }
+        return true
+      },
+      onGesture: record('first'),
+    })
+    window.addEventListener('pointermove', observe, true)
+    const second = gestures(pad, { onGesture: record('second') })
+    function drag() {
+      send(pad, 'down', 0)
+      send(document.body, 'move', 10)
+      send(document.body, 'up', 10)
+    }
+    drag()
+    first.destroy()
+    first.destroy()
+    drag()
+    second.destroy()
+    const third = gestures(pad, { onGesture: record('third') })
+    drag()
+    third.destroy()
+    window.removeEventListener('pointermove', observe, true)
+    return trace
+  })
+  assert.deepEqual(ordering, [
+    'first',
+    'second',
+    'observer',
+    'second',
+    'observer',
+    'observer',
+    'third',
+  ])
+  const recovered = await page.evaluate(() => {
+    const { gestures, send } = window
+    const pad = document.querySelector('main')
+    const trace = []
+    const failure = new Error('gesture failure')
+    window.addEventListener(
+      'error',
+      (event) => {
+        if (event.error === failure) {
+          event.preventDefault()
+          trace.push('error')
+        }
+      },
+      { once: true },
+    )
+    const first = gestures(pad, {
+      onGesture(e) {
+        trace.push(`first ${e.phase}`)
+        if (e.center.x === 20) throw failure
+      },
+    })
+    const second = gestures(pad, {
+      onGesture: (e) => trace.push(`second ${e.source}`),
+    })
+    for (const x of [20, 30]) {
+      send(pad, 'down', 0)
+      send(document.body, 'move', x)
+      send(document.body, 'up', x)
+    }
+    first.destroy()
+    second.destroy()
+    return trace
+  })
+  assert.deepEqual(recovered, [
+    'first start',
+    'error',
+    'second move',
+    'second up',
+    'first start',
+    'second move',
+    'first end',
+    'second up',
+  ])
+  const restarted = await page.evaluate(() => {
+    const { gestures, send } = window
+    const pad = document.querySelector('main')
+    const trace = []
+    const first = gestures(pad, {
+      onGesture(e) {
+        if (e.phase !== 'start') return
+        second.cancel()
+        send(pad, 'down', 100)
+        send(document.body, 'move', 120)
+        first.destroy()
+      },
+    })
+    const second = gestures(pad, {
+      onGesture: (e) => trace.push([e.phase, e.translation.x]),
+    })
+    send(pad, 'down', 0)
+    send(document.body, 'move', 25)
+    send(document.body, 'move', 140)
+    send(document.body, 'up', 145)
+    first.destroy()
+    second.destroy()
+    return trace
+  })
+  // A replacement using the same pointer ID must not inherit the interrupted move.
+  assert.deepEqual(restarted, [
+    ['start', 20],
+    ['update', 40],
+    ['end', 45],
+  ])
+  const replacement = await page.evaluate(() => {
+    const { gestures, send } = window
+    const pad = document.querySelector('main')
+    const trace = []
+    const binding = gestures(pad, {
+      onGesture(e) {
+        trace.push([e.phase, e.translation.x])
+        if (e.phase === 'end' && e.center.x === 10) {
+          binding.cancel()
+          send(pad, 'down', 100)
+        }
+      },
+    })
+    send(pad, 'down', 0)
+    send(document.body, 'up', 10)
+    send(document.body, 'move', 120)
+    send(document.body, 'up', 125)
+    binding.destroy()
+    return trace
+  })
+  assert.deepEqual(replacement, [
+    ['start', 10],
+    ['end', 10],
+    ['start', 20],
+    ['end', 25],
+  ])
+  const frames = await page.evaluate(async () => {
+    const { gestures, send } = window
+    const trace = []
+    const frame = document.createElement('iframe')
+    document.body.append(frame)
+    const bind = (pad, label) =>
+      gestures(pad, {
+        onGesture: (e) => trace.push([label, e.phase, e.translation.x]),
+      })
+    const parent = bind(document.body, 'parent')
+    const old = bind(frame.contentDocument.body, 'old')
+    send(document.body, 'down', 0)
+    send(frame.contentDocument.body, 'down', 0)
+    send(frame.contentDocument.body, 'move', 10)
+    await new Promise((resolve) => {
+      frame.onload = resolve
+      frame.srcdoc = '<body></body>'
+    })
+    const pad = frame.contentDocument.body
+    const current = bind(pad, 'current')
+    old.destroy()
+    send(pad, 'down', 0)
+    send(document.body, 'move', 20)
+    send(pad, 'move', 30)
+    parent.destroy()
+    current.destroy()
+    frame.remove()
+    return trace
+  })
+  assert.deepEqual(frames, [
+    ['old', 'start', 10],
+    ['old', 'cancel', 10],
+    ['parent', 'start', 20],
+    ['current', 'start', 30],
+    ['parent', 'cancel', 20],
+    ['current', 'cancel', 30],
+  ])
   assert.deepEqual(errors, [])
   console.log('Gesture browser checks passed', browser.version())
 } finally {
