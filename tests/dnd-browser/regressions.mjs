@@ -33,6 +33,83 @@ export async function regressions({
     await setup(html)
     await page.evaluate(() => window.dnd.destroy())
   }
+  const measuredList = async () => {
+    await fresh(
+      `<section id="a" style="height:160px;overflow:auto">${'<div>A</div>'.repeat(500)}</section>`,
+    )
+    await page.evaluate(() => {
+      const list = document.querySelector('#a')
+      let reads = 0
+      for (const item of list.children) {
+        const measure = item.getBoundingClientRect.bind(item)
+        item.getBoundingClientRect = () => {
+          reads++
+          return measure()
+        }
+      }
+      window.dnd.sortable(list, {
+        autoScroll: false,
+        onMove(_, drop) {
+          const line = document.querySelector('[data-bd-placeholder]')
+          window.dnd.log.push([drop.index, line.getBoundingClientRect().top, reads])
+          reads = 0
+        },
+        onDrop: ({ index }) => window.dnd.log.push(index),
+      })
+    })
+  }
+  await check('nearby gaps use current geometry without measuring the entire list', async () => {
+    await measuredList()
+    await down()
+    await page.mouse.move(60, 90)
+    await page.locator('#a').evaluate((list) => {
+      list.children[1].style.height = '80px'
+    })
+    await page.mouse.move(60, 91)
+    await page.locator('#a').evaluate((list) => {
+      list.scrollTop = 120
+      list.style.transformOrigin = 'top left'
+      list.style.transform = 'scale(0.5)'
+    })
+    await page.mouse.move(60, 72)
+    await up()
+    const moves = await trace()
+    assert.equal(moves.pop(), 5)
+    assert.deepEqual(
+      moves.map(([index, top]) => [index, top]),
+      [
+        [2, 100],
+        [1, 60],
+        [5, 80],
+        [5, 80],
+      ],
+    )
+    assert.ok(
+      moves.every(([, , reads]) => reads < 20),
+      JSON.stringify(moves),
+    )
+    await clean()
+  })
+  await check('keyboard jumps measure the revealed gap without scanning every row', async () => {
+    await measuredList()
+    await lift()
+    await key('Home')
+    await key('Escape')
+    const moves = await trace()
+    assert.deepEqual(
+      moves.map(([index, top]) => [index, top]),
+      [
+        [0, 20],
+        [500, 180],
+        [0, 20],
+      ],
+    )
+    assert.ok(
+      moves.every(([, , reads]) => reads < 20),
+      JSON.stringify(moves),
+    )
+    await clean()
+  })
   for (const hook of ['count', 'index', 'selected', 'canDrag']) {
     await check(`throwing ${hook} releases the document`, async () => {
       await fresh(rows)
