@@ -1,14 +1,36 @@
-![Better Drag](docs/brand/cover.png)
+[![Better Drag · 按下，甩开。让界面飞起来。](docs/brand/readme-zh.png)](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/)
 
-# Better Drag
+<p align="center">
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/examples/">🚀 <strong>在线试玩</strong></a> &nbsp; · &nbsp;
+  <a href="#快速开始">快速开始</a> &nbsp; · &nbsp;
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/api/">API 参考</a> &nbsp; · &nbsp;
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/performance/">性能实测</a> &nbsp; · &nbsp;
+  <a href="README.md">English</a>
+</p>
 
-[English](README.md) · [官网与示例](https://github.com/RunWorldZBL/better-drag-docs) · [项目决定](docs/project/README.md) · [性能与兼容性](docs/performance.md) · [MIT 许可](LICENSE) · [需求验收](docs/project/traceability.md)
+**谁说网页里的东西就得乖乖待在原地？** 把方块一把甩出去，趁它还在滑行，半路截住。换到海报，双指一捏、一转，缩放和角度就跟着手指走。
 
-用一次调用让元素可拖动。需要更复杂的手感时，再加入约束、惯性、多指手势与排序。界面结构、绘制和业务数据由你决定。库采用 TypeScript 编写，核心零运行时依赖，所有模块零遥测。
+Better Drag 是一套无样式的 TypeScript 拖拽与手势库。写下 `drag(tile)` 就能开拖。**核心仅 5,310 B gzip，零运行时依赖，零遥测**。支持 Web、React 和 React Native，采用 [MIT 许可](LICENSE)。
 
-## 让按钮自由移动
+[![惯性滑行、网格吸附、双指缩放与旋转。点击试玩。](docs/brand/showcase-zh.gif)](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/examples/)
 
-当前为**私有开发预览版**。从对应版本的官网取安装包，或在本仓运行下方构建命令。把压缩包复制到使用方项目后安装。
+<p align="center">
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/inertia/">01　惯性滑行</a> &nbsp; · &nbsp;
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/snap/">02　网格吸附</a> &nbsp; · &nbsp;
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/transform/">03　双指变换</a>
+</p>
+
+## 一万个把手，一次松手，P95 仅 0.2 毫秒
+
+[![一万个绑定中仅一个活动，松手 P95 从 11.1 ms 降至 0.2 ms。](docs/brand/release-zh.png)](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/performance/#compare)
+
+同一台 Mac 的 Chrome 159 中，页面绑定 10,000 个平移手势，每次只拖一个。每版测了 80 次松手，`pointerup` 同步处理的 P95 从 **11.1 ms 降至 0.2 ms**，耗时减少 **98.2%**。单个绑定两版均为 0.2 ms。这里计到事件冒泡结束，排队、后续惯性和屏幕显示另计。
+
+[切换规模和百分位](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/performance/#compare) · [看完整报告和取舍](docs/performance.md) · [复算原始样本](reports/release-cost.json)
+
+## 快速开始
+
+[下载 dev.4 安装包](https://github.com/RunWorldZBL/better-drag-docs/raw/af3ff83daf217d8944dbb7f00aad2f0eb01d08da/vendor/d9c145a5e55d02d4/better-drag-1.0.0-dev.4.tgz)，放到项目的 `package.json` 旁边。当前是开源开发预览版，尚未向 npm 发布正式版。
 
 ```sh
 npm install ./better-drag-1.0.0-dev.4.tgz
@@ -26,6 +48,8 @@ const control = drag(tile)
 ```
 
 默认支持横向、纵向、斜向和任意转向，松手即停。聚焦后可以用方向键移动，按住 Shift 加大步长，Escape 取消。轻微移动仍可点击。激活拖动后即使回到原点，也会抑制随后的点击。
+
+### 给它一点物理感
 
 ```ts
 control.updateOptions({
@@ -55,7 +79,20 @@ export function bindTasks(list: HTMLElement) {
 
 可选的预览队列支持松手时只放行当前控件的任务，其他控件保留自己的等待时间。见[异步示例](docs/tools.md)与[变更记录](docs/changes.md)。
 
-## 入口选择
+## 还想玩得更野一点？
+
+| 试试这个 | 你可以亲手验证 |
+| --- | --- |
+| [接力滚动](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/nested/) | 面板到顶就把剩余位移交给列表，或者松手后再拖第二段。 |
+| [跨列看板](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/board/?gripOnly=true&capacity=6) | 勾选三张卡，拖动六点把手，一次把它们送进另一列。 |
+| [照片编辑](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/photo/) | 拖动照片上的光斑，再滑动两把标尺，分别调整曝光和色温。 |
+| [虚拟列表](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/virtual/) | 让屏幕只画出一小段列表，拖动时位置仍按整个列表计算。 |
+| [异步预览](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/preview/?compareKeys=true&flushOnRelease=true&debounce=500&latency=120) | 松开滑块，A 立即开始处理，B 继续等待防抖计时结束。 |
+
+**[全部 27 个交互示例 →](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/examples/)**　用手机试手感，改参数，看曲线，把喜欢的那一版代码带走。
+
+<details>
+<summary><strong>按需导入 · 12 个入口，一张表看懂</strong></summary>
 
 | 导入路径 | 用途 |
 | --- | --- |
@@ -73,6 +110,8 @@ export function bindTasks(list: HTMLElement) {
 
 React 与 React Native 是各自适配器的可选同级依赖。普通 Web 项目无需安装它们。包内含 ESM、类型声明和浏览器脚本。可把 `dist/better-drag.min.js` 或 `dist/better-drag.full.min.js` 托管到自己的静态目录或带版本号的 CDN 路径，脚本导出全局 `BetterDrag`。ES 模块脚本使用对应的 `.esm.js` 文件。
 
+</details>
+
 ## 构建与验证
 
 使用 Node.js 24.21.0、pnpm 10.33.1 和 Chrome。参阅[本地环境](docs/environment.md)与[两仓交付](docs/integration.md)。
@@ -85,3 +124,5 @@ React 与 React Native 是各自适配器的可选同级依赖。普通 Web 项�
 `.artifacts/` 包含开发安装包、各入口体积、提交号和 SHA-256。检查涵盖类型、算法、浏览器输入、手势、拖放、空白项目安装和按需打包。原生工程、多引擎基准和[两小时驻留测试](tests/performance/soak.md)单独运行。触摸模拟及逻辑采样无法代替真机验证。
 
 贡献前请读[词汇表](GLOSSARY.md)、[架构](docs/architecture.md)和[工作流](docs/agents/workflow.md)。在[本仓 Issues](https://github.com/RunWorldZBL/better-drag/issues)跟踪工作。
+
+[发布记录](docs/changes.md) · [产品决定](docs/project/README.md) · [验收索引](docs/project/traceability.md) · [官网源码](https://github.com/RunWorldZBL/better-drag-docs) · [MIT](LICENSE)

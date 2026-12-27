@@ -1,14 +1,36 @@
-![Better Drag](docs/brand/cover.png)
+[![Better Drag · Pick it up. Make it fly.](docs/brand/readme.png)](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/)
 
-# Better Drag
+<p align="center">
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/examples/">🚀 <strong>Play live</strong></a> &nbsp; · &nbsp;
+  <a href="#quick-start">Quick start</a> &nbsp; · &nbsp;
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/api/">API reference</a> &nbsp; · &nbsp;
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/performance/">Benchmarks</a> &nbsp; · &nbsp;
+  <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-[简体中文](README.zh-CN.md) · [Website and examples](https://github.com/RunWorldZBL/better-drag-docs) · [Design decisions](docs/project/README.md) · [Performance](docs/performance.md) · [MIT](LICENSE) · [Acceptance tracker](docs/project/traceability.md)
+**Your interface just learned to fly.** Fling a tile across the screen. Catch it in midair. Then try pinching and twisting a poster. You decide how things glide, where they snap, and what happens when you let go.
 
-Move any element with a pointer or keyboard. Add constraints, momentum, multi-touch gestures or sorting when the interaction calls for them. You supply the markup, drawing and application state. Written in TypeScript. The core has **no runtime dependencies**. No telemetry.
+Better Drag is a headless TypeScript library for Web, React and React Native. Start with `drag(tile)`. The core weighs **5,310 B gzipped**, with **zero runtime dependencies** and **zero telemetry**. [MIT licensed](LICENSE).
 
-## Try a drag
+[![Inertia, grid snapping, and two-finger transforms. Open the live demos.](docs/brand/showcase.gif)](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/examples/)
 
-This is a **private development preview**. Download the package from the matching documentation version or build it from this checkout. In a consuming app, install the archive from its local path.
+<p align="center">
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/inertia/">01　Inertia</a> &nbsp; · &nbsp;
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/snap/">02　Snap to grid</a> &nbsp; · &nbsp;
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/transform/">03　Pinch &amp; rotate</a>
+</p>
+
+## 10,000 handles. One flick. Just 0.2 ms at P95.
+
+[![10,000 bindings, one active. Release P95 fell from 11.1 ms to 0.2 ms.](docs/brand/release.png)](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/performance/#compare)
+
+We bound 10,000 pan gestures on the same Mac in Chrome 159, then dragged one target at a time. Across 80 releases per version, P95 synchronous `pointerup` processing fell from **11.1 ms to 0.2 ms**. That's **98.2% less time**. A single binding stayed at 0.2 ms. Timing ends at event bubbling and excludes queueing, momentum and display latency.
+
+[Explore the numbers](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/performance/#compare) · [Full results and trade-offs](docs/performance.md) · [Raw release samples](reports/release-cost.json)
+
+## Quick start
+
+[Download the dev.4 package](https://github.com/RunWorldZBL/better-drag-docs/raw/af3ff83daf217d8944dbb7f00aad2f0eb01d08da/vendor/d9c145a5e55d02d4/better-drag-1.0.0-dev.4.tgz) and put it next to your app’s `package.json`. This open-source development preview is available from GitHub. A stable npm release is still ahead.
 
 ```sh
 npm install ./better-drag-1.0.0-dev.4.tgz
@@ -26,6 +48,8 @@ const control = drag(tile)
 ```
 
 Drag in any direction, including diagonally. Release to stop. Arrow keys move a focused item, Shift takes larger steps, and Escape cancels. A small movement before activation still allows a click. A full drag back to the starting point suppresses the click.
+
+### Give it momentum
 
 ```ts
 control.updateOptions({
@@ -55,7 +79,20 @@ Put a `.grip` inside each sortable row. On touch screens, drag the grip to reord
 
 The optional preview queue can flush a single control on release while other controls retain their delays. See the [preview examples](docs/tools.md) and [changes](docs/changes.md).
 
-## Choose an entry
+## See how far a drag can go
+
+| Playground | Try this |
+| --- | --- |
+| [Nested panel](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/nested/) | Pull the panel to its limit. Pass the remaining travel to the list, or require another press. |
+| [Multi-select board](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/board/?gripOnly=true&capacity=6) | Select three cards, then drag a six-dot handle to move the whole group. |
+| [Photo controls](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/photo/) | Drag the spot of light, then slide the rulers to change exposure and warmth. |
+| [Virtual list](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/virtual/) | Render a small window of rows while targeting positions in the whole list. |
+| [Async preview](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/preview/?compareKeys=true&flushOnRelease=true&debounce=500&latency=120) | Let go of the slider. Preview A starts immediately while B waits for the debounce timer. |
+
+**[All 27 interactive examples →](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/examples/)**　Tune a gesture on your phone, check the curves and copy the code.
+
+<details>
+<summary><strong>Choose from 12 entry points</strong></summary>
 
 | Import | Use it for |
 | --- | --- |
@@ -73,6 +110,8 @@ The optional preview queue can flush a single control on release while other con
 
 The React and React Native adapters use optional peer dependencies. A web-only consumer does not install either framework. The package includes ESM, declarations and standalone browser builds. Copy `dist/better-drag.min.js` or `dist/better-drag.full.min.js` to your own assets or a versioned CDN location. Both expose `BetterDrag`. For ES module scripts use the matching `.esm.js` file.
 
+</details>
+
 ## Build and verify
 
 Use Node.js 24.21.0, pnpm 10.33.1 and Chrome. See [Environment](docs/environment.md) for setup and [Release checks](docs/integration.md) for the two repositories.
@@ -85,3 +124,5 @@ Use Node.js 24.21.0, pnpm 10.33.1 and Chrome. See [Environment](docs/environment
 The archive, entry sizes and SHA-256 are in `.artifacts/`. This checks types, models, browser input, gestures, sorting, a clean npm consumer and tree shaking. Native projects, multi-engine benchmarks and the [two-hour memory test](tests/performance/soak.md) run separately. Simulated touch and clock samples cannot establish physical device performance.
 
 Read the [glossary](GLOSSARY.md), [architecture](docs/architecture.md) and [workflow](docs/agents/workflow.md) before contributing. Track work in [GitHub Issues](https://github.com/RunWorldZBL/better-drag/issues).
+
+[Changelog](docs/changes.md) · [Design decisions](docs/project/README.md) · [Acceptance tracker](docs/project/traceability.md) · [Docs source](https://github.com/RunWorldZBL/better-drag-docs) · [MIT](LICENSE)

@@ -1,10 +1,10 @@
 # Better Drag 项目索引
 
-**当前阶段**　已进入私有开发预览。可本地构建并安装带类型的 npm 压缩包。查看[使用方法](../../README.zh-CN.md)和[验证范围](../verification.md)。尚未发布到公共注册表。
+**当前阶段**　库与官网源码均以 MIT 许可开放。当前为开发预览版。可本地构建并安装带类型的 npm 压缩包。查看[使用方法](../../README.zh-CN.md)和[验证范围](../verification.md)。尚未发布到公共注册表。
 
 | 要解决的问题 | 入口 |
 | --- | --- |
-| 按需求查实现、工单和验收结果 | [需求索引](traceability.md) · [本仓主规格](https://github.com/RunWorldZBL/better-drag/issues/1) · [统一看板](https://github.com/users/RunWorldZBL/projects/4/views/2) |
+| 按需求查实现、工单和验收结果 | [需求索引](traceability.md) · [本仓主规格](https://github.com/RunWorldZBL/better-drag/issues/1) · [维护者看板（需权限）](https://github.com/users/RunWorldZBL/projects/4/views/2) |
 | 为什么是通用库，哪些场景必须覆盖 | [Q1–Q43 产品决定](decisions.md) |
 | 有哪些先例，哪些早期建议已修订 | [调研和场景](research.md) |
 | 模块如何协作，哪些选择尚待实测 | [架构设计](../architecture.md) 与 [决策记录](../adr/) |

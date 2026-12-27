@@ -1,4 +1,4 @@
-# 私有开发预览验收
+# 开发预览验收
 
 2026-12-27 · [产品决定](project/decisions.md) · [两仓约定](integration.md) · [独立评审](review.md)
 
