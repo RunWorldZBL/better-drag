@@ -21,13 +21,14 @@ export function bounds() {
     height: window.outerHeight,
     screenWidth: screen.width,
     screenHeight: screen.height,
+    focused: document.hasFocus(),
     visible: document.visibilityState === 'visible' && !window.interrupted,
   }
 }
 
 // The first pass schedules one synthetic movement per frame. Only the second
 // pass uses browser-delivered automation input, checked at every event.
-export async function start({ task, frames, title, index, total }) {
+export async function start({ task, frames, title, index, total, primary }) {
   document.querySelector('h2').textContent = title
   const progress = document.querySelector('progress')
   progress.max = total
@@ -35,9 +36,36 @@ export async function start({ task, frames, title, index, total }) {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) window.interrupted = true
   })
+  const interrupt = () => {
+    window.interrupted = true
+  }
+  if (primary) {
+    window.addEventListener('blur', interrupt)
+    window.addEventListener('resize', interrupt)
+  }
+  function checkWindow() {
+    if (!primary) return
+    if (
+      !document.hasFocus() ||
+      document.hidden ||
+      window.screenX !== primary.x ||
+      window.screenY !== primary.y ||
+      window.outerWidth !== primary.width ||
+      window.outerHeight !== primary.height ||
+      screen.width !== primary.screenWidth ||
+      screen.height !== primary.screenHeight
+    )
+      interrupt()
+  }
   const main = document.querySelector('main')
   const { gestures, drag, sortable } = window.library ?? {}
   const trace = { work: [], age: [], intervalsMs: [], frameError: 0, mouseError: 0, steps: 0 }
+  const releases = []
+  trace.releases = releases
+  trace.cancelled = 0
+  const cancel = () => {
+    trace.cancelled++
+  }
   let output = 0
   let measuring = false
   let startTime
@@ -65,12 +93,19 @@ export async function start({ task, frames, title, index, total }) {
       const move = (e) => {
         if (e.buttons === 1) draw(e.clientY - 23)
       }
+      const end = () => releases.push(output)
       window.addEventListener('pointermove', move, true)
-      return () => window.removeEventListener('pointermove', move, true)
+      window.addEventListener('pointerup', end, true)
+      return () => {
+        window.removeEventListener('pointermove', move, true)
+        window.removeEventListener('pointerup', end, true)
+      }
     }
     if (task === 'drag') {
       const binding = drag(row, {
         threshold: 0,
+        onRelease: (e) => releases.push(e.position.y),
+        onCancel: cancel,
         onChange: (e) => {
           output = e.position.y
         },
@@ -82,7 +117,11 @@ export async function start({ task, frames, title, index, total }) {
       const bindings = Array.from(main.children, (el) =>
         gestures(el, {
           recognizers: [{ name: 'pan', threshold: 0 }],
-          onGesture: (e) => draw(e.translation.y),
+          onGesture: (e) => {
+            if (e.phase === 'cancel') cancel()
+            if (e.phase === 'end') releases.push(e.translation.y)
+            draw(e.translation.y)
+          },
         }),
       )
       return () => {
@@ -97,8 +136,9 @@ export async function start({ task, frames, title, index, total }) {
         output = p?.index
       },
       onDrop: (p) => {
-        output = p.index
+        releases.push(p.index)
       },
+      onCancel: cancel,
     })
     return () => control.destroy()
   }
@@ -123,6 +163,7 @@ export async function start({ task, frames, title, index, total }) {
   let y
   for (let i = 0; i <= frames + 24; i++) {
     const now = await new Promise((resolve) => requestAnimationFrame(resolve))
+    checkWindow()
     if (i > 24) trace.intervalsMs.push(Number((now - last).toFixed(3)))
     last = now
     y = 23 + 4 * (60 - Math.abs(((i + 1) % 120) - 60))
@@ -131,6 +172,8 @@ export async function start({ task, frames, title, index, total }) {
     trace.frameError = Math.max(trace.frameError, Math.abs(output - expected(y)))
   }
   send('pointerup', y)
+  if (task !== 'blank' && (releases.length !== 1 || releases[0] !== expected(y)))
+    throw Error('Frame pass did not release at the expected position')
   dispose()
   const clean = setup()
   window.addEventListener('pointermove', (e) => {
@@ -139,6 +182,7 @@ export async function start({ task, frames, title, index, total }) {
     trace.work.push(Number((now - startTime).toFixed(3)))
     trace.age.push(Number((now - e.timeStamp).toFixed(3)))
     trace.steps++
+    checkWindow()
     if (task === 'blank') output = 0
     trace.mouseError = Math.max(
       trace.mouseError,
@@ -149,7 +193,9 @@ export async function start({ task, frames, title, index, total }) {
   measuring = true
   window.stopMeasurement = () => {
     measuring = false
-    trace.endpoint = task === 'list' ? output : row.getBoundingClientRect().top
+    trace.endpoint = task === 'list' ? releases[1] : row.getBoundingClientRect().top
+    if (task !== 'blank' && (releases.length !== 2 || releases[1] !== expected(263)))
+      throw Error('Mouse pass did not release at the expected position')
     clean()
     return trace
   }

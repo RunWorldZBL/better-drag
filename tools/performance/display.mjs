@@ -21,6 +21,7 @@ export function validateScreen(hz, native, win) {
   assert.equal(win.screenHeight, native.height)
   assert.ok(
     win.visible &&
+      win.focused &&
       win.width > 0 &&
       win.height > 0 &&
       win.x >= 0 &&
@@ -38,6 +39,8 @@ export function analyzePanel(task, hz, runs) {
     assert.equal(r.steps, 60)
     assert.equal(r.work.length, r.steps)
     assert.equal(r.age.length, r.steps)
+    assert.equal(r.cancelled, 0)
+    assert.deepEqual(r.releases, task === 'blank' ? [] : task === 'list' ? [3, 7] : [100, 240])
     assert.equal(r.frameError, 0)
     assert.equal(r.mouseError, 0)
     assert.equal(r.endpoint, task === 'blank' ? 0 : task === 'list' ? 7 : 240)

@@ -35,9 +35,16 @@ test('screen probe requires the full window on the primary display throughout th
     screenWidth: 2560,
     screenHeight: 1440,
     visible: true,
+    focused: true,
   }
   validateScreen(120, native, window)
-  for (const changes of [{ visible: false }, { x: -10 }, { screenWidth: 1280 }, { y: 780 }])
+  for (const changes of [
+    { focused: false },
+    { visible: false },
+    { x: -10 },
+    { screenWidth: 1280 },
+    { y: 780 },
+  ])
     assert.throws(() => validateScreen(120, native, { ...window, ...changes }))
   assert.throws(() => validateScreen(60, native, window))
   assert.throws(() =>
@@ -53,6 +60,8 @@ test('panel evidence distinguishes actual callbacks from the separate automated 
     work: Array(60).fill(0.1),
     age: Array(60).fill(8),
     endpoint: 240,
+    releases: [100, 240],
+    cancelled: 0,
     frameError: 0,
     mouseError: 0,
   }
@@ -62,6 +71,9 @@ test('panel evidence distinguishes actual callbacks from the separate automated 
   assert.equal(result.processing.samples, 120)
   assert.equal(result.age.p95, 8)
   for (const patch of [
+    { releases: [] },
+    { releases: [100, 240, 240] },
+    { cancelled: 1 },
     { mouseError: 4 },
     { endpoint: 241 },
     { steps: 59 },

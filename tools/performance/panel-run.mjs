@@ -101,6 +101,7 @@ export async function panel(hz, baseline) {
       const { run, window } = await measure(page, scripts[version]?.[task], {
         task,
         frames: 120,
+        primary: win,
         index: index + 1,
         total: schedule.length,
         title: `${hz} Hz · ${task} · ${index + 1} / ${schedule.length}`,
@@ -111,6 +112,8 @@ export async function panel(hz, baseline) {
     }
     const after = probe()
     validateScreen(hz, after, win)
+    assert.equal(before.pixelsWide, after.pixelsWide)
+    assert.equal(before.pixelsHigh, after.pixelsHigh)
     assert.deepEqual(errors, [])
     for (const entry of scenarios) Object.assign(entry, analyzePanel(entry.task, hz, entry.runs))
     assert.deepEqual(sources.before, await runtimeInfo(baseline))
