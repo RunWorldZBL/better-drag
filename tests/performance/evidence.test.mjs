@@ -99,3 +99,46 @@ test('the complete report suite ties the release, sources, devices and scenarios
   assert.notEqual(before.version, after.version)
   assert.notEqual(before.revision, after.revision)
 })
+
+test('a fast pan cannot hide stalled mounting or disposal across four paired rounds', async () => {
+  const { verifyPair } = await import('../../tools/performance/evidence.mjs')
+  function side(times) {
+    const rounds = times.map((ms) => ({
+      work: [0.1, 0.2, 0.2, 0.1],
+      positions: [400, 640, 400, 160],
+      drop: 160,
+      target: 0,
+      stale: 0,
+      startMs: 0.5,
+      mountMs: ms,
+      destroyMs: ms,
+    }))
+    return { rounds, samples: 16, p50: 0.1, p95: 0.2, p99: 0.2 }
+  }
+  for (const count of [1000, 10000]) {
+    const row = {
+      kind: 'pan',
+      count,
+      before: side([9, 10, 10, 11]),
+      after: side([9, 7, 6, 8]), // Median 7.5, exactly a 25% reduction.
+    }
+    verifyPair(row, 4, 4)
+    const inflated = {
+      ...row,
+      before: side([5000, 5000, 5000, 5000]),
+      after: side([1300, 1300, 1300, 1300]),
+    }
+    assert.throws(() => verifyPair(inflated, 4, 4), /mountMs/)
+    for (const field of ['mountMs', 'destroyMs']) {
+      for (const costs of [
+        [10, 10, 10, 10],
+        [6, 7, 8.2, 10],
+        [0, 0, 0, 0],
+      ]) {
+        const copy = structuredClone(row)
+        for (const [i, round] of copy.after.rounds.entries()) round[field] = costs[i]
+        assert.throws(() => verifyPair(copy, 4, 4), new RegExp(field))
+      }
+    }
+  }
+})

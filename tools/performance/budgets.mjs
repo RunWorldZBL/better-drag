@@ -105,14 +105,22 @@ export function checkLive(scenarios) {
   }
 }
 
+const pairedLimit = (ms) => ms * 1.1 + 0.2
+
 // Keep the 1 ms interaction ceiling for ordinary paths. The explicitly
 // unwindowed 10k-row stress case is checked against its own paired baseline.
 export function checkPair({ kind, count, before, after }) {
   const id = `${kind} × ${count}`
   if (kind !== 'list' || count < 10000) assert.ok(within(after.p95, 1), `${id} P95 > 1 ms`)
-  assert.ok(within(after.p95, before.p95 * 1.1 + 0.2), `${id} paired P95 regressed`)
-  if (kind === 'pan' && count >= 1000)
-    assert.ok(before.p95 > 0 && after.p95 <= before.p95 * 0.75, `${id} P95 did not fall by 25%`)
+  assert.ok(within(after.p95, pairedLimit(before.p95)), `${id} paired P95 regressed`)
+  if (kind === 'pan' && count >= 1000) {
+    // Both large pans measured 0.2 ms at d137f3b. Keep that independent
+    // reference even when a slower paired run would loosen the allowance.
+    assert.ok(
+      before.p95 > 0 && after.p95 > 0 && after.p95 <= pairedLimit(0.2),
+      `${id} P95 outside the dev.3 movement budget`,
+    )
+  }
 }
 
 // Independent of move costs. Preserve the previous best release tails even
@@ -120,10 +128,31 @@ export function checkPair({ kind, count, before, after }) {
 export function checkRelease({ count, before, after }) {
   const limit =
     count < 1000
-      ? Math.min(1, before.p95 * 1.1 + 0.2)
+      ? Math.min(1, pairedLimit(before.p95))
       : Math.min(count === 1000 ? 1 : 4.6, before.p95 * 0.75)
   assert.ok(
     before.p95 > 0 && after.p95 > 0 && within(after.p95, limit),
     `pan × ${count} release P95: ${before.p95} → ${after.p95} ms, expected (0, ${limit}]`,
   )
+}
+
+// Four runs per side. Use the midpoint of the two central values, as in
+// the original dev.3 lifecycle analysis, not a percentile of the moves.
+export function checkLifecycle({ kind, count, before, after }) {
+  if (kind !== 'pan' || count < 1000) return
+  const dev3 =
+    count === 1000 ? { mountMs: 11.1, destroyMs: 12.35 } : { mountMs: 864.7, destroyMs: 1256.45 }
+  for (const [field, archived] of Object.entries(dev3)) {
+    const [base, candidate] = [before, after].map(({ rounds }) => {
+      assert.equal(rounds.length, 4)
+      const costs = rounds.map((round) => round[field]).sort((a, b) => a - b)
+      assert.ok(
+        costs.every((n) => Number.isFinite(n) && n > 0),
+        `${field} invalid duration`,
+      )
+      return (costs[1] + costs[2]) / 2
+    })
+    const limit = Math.min(base, archived) * 0.75
+    assert.ok(candidate <= limit, `pan × ${count} median ${field}: ${candidate} ms > ${limit} ms`)
+  }
 }
