@@ -158,6 +158,54 @@ try {
     (await read()).map((e) => e.key),
     ['tap'],
   )
+  const measured = await page.evaluate(() => {
+    const { gestures, send } = window
+    const pad = document.createElement('div')
+    document.body.append(pad)
+    const trace = []
+    const binding = gestures(pad, {
+      onGesture: (e) => trace.push([e.phase, e.translation.x]),
+    })
+    const measure = pad.getBoundingClientRect.bind(pad)
+    for (let i = 0; i < 2; i++) {
+      pad.getBoundingClientRect = () => {
+        pad.getBoundingClientRect = measure
+        send(pad, 'down', 10)
+        return measure()
+      }
+      send(pad, 'down', 0)
+      send(document.body, 'move', 20)
+      send(document.body, 'up', 30)
+    }
+    pad.remove()
+    binding.destroy()
+    return trace
+  })
+  assert.deepEqual(measured, [
+    ['start', 10],
+    ['end', 20],
+    ['start', 10],
+    ['end', 20],
+  ])
+  await page.evaluate(() => {
+    const pad = document.querySelector('main')
+    const measure = pad.getBoundingClientRect.bind(pad)
+    const binding = window.gestures(pad)
+    pad.getBoundingClientRect = () => {
+      pad.getBoundingClientRect = measure
+      binding.destroy()
+      return measure()
+    }
+    pad.addEventListener(
+      'pointerdown',
+      (e) => {
+        window.heldAfterDestroy = pad.hasPointerCapture(e.pointerId)
+      },
+      { once: true },
+    )
+  })
+  await page.mouse.click(50, 50)
+  assert.equal(await page.evaluate(() => window.heldAfterDestroy), false)
   const ordering = await page.evaluate(() => {
     const { gestures, send } = window
     const pad = document.querySelector('main')

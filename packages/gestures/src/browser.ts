@@ -165,7 +165,12 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
       if (active || !(options.accept?.(e) ?? e.button === 0)) return
       // accept() can synchronously destroy this binding or start the same ID.
       if (signal.aborted || contacts.has(id)) return
-      if (!contacts.size) box = element.getBoundingClientRect()
+      if (!contacts.size) {
+        const rect = element.getBoundingClientRect()
+        // A host measurement can also reenter the binding.
+        if (signal.aborted || contacts.has(id)) return
+        if (!contacts.size) box = rect
+      }
       const contact = { order, move }
       contacts.set(id, contact)
       moves.add(id, contact)
