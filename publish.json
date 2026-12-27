@@ -1,6 +1,7 @@
 {
   "name": "better-drag",
-  "version": "1.0.0-dev.4",
+  "version": "1.0.0",
+  "homepage": "https://runworldzbl.github.io/better-drag-site/",
   "description": "Headless drag, drop, gestures and motion for the web, React and React Native.",
   "type": "module",
   "license": "MIT",
