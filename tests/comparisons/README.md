@@ -11,6 +11,8 @@
 ./tools/dev exec node --test tests/comparisons/*.test.mjs
 ```
 
+正式存档需使用[带提交号的工作树](../../docs/performance-scale.md)，执行 `./tools/dev exec node tests/comparisons/run.mjs --baseline ../bd-baseline --output reports/comparison.json`。以下解包示例只验方法，基线提交号为 null，不能作为正式发布凭证。
+
 候选始终读取当前工作树。下面从已核验的 [dev.2 私有预览](https://github.com/RunWorldZBL/better-drag/commit/70fe998110c56749c3f7ea56e57d14ad4f3e3f13) 提取对照源码。也可传入独立工作树根目录。只比较当前源码与两个外部库时省略 `--baseline`。添加 `--quick` 可用每组一轮、每轮 12 次移动检查环境。
 
 ```sh

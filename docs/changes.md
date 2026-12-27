@@ -1,5 +1,13 @@
 # 开发预览变更
 
+## 1.0.0-dev.3
+
+本次私有预览针对大量空闲手势绑定与长列表排序优化。接口、默认移动方向、阈值与物理参数保持不变。迁移时替换压缩包并重新安装。需要回退时使用原 dev.2 的文档和匹配工件。
+
+- [#54](https://github.com/RunWorldZBL/better-drag/issues/54) 相同文档中的 `gestures()` 只向活动触点分发移动。库内嵌套绑定按创建顺序执行，保留原生回调边界。应用穿插注册的 `window` 捕获阶段监听与不同绑定之间的相对位置可能改变。需要优先截获时，先于首个绑定注册或使用 `accept`。详见[事件顺序](gestures.md#web-移动事件顺序)。
+- [#55](https://github.com/RunWorldZBL/better-drag/issues/55) 排序时按需读取行位置，保留动态布局检查。默认标记在合适时复用，自定义插入函数仍接收整份位置快照。接收回调更改间隙后重新校验范围和树层级。长列表可结合[虚拟窗口](dnd.md#state-and-virtual-windows)。
+- 测量方法见[规模对照](performance-scale.md)、[主屏刷新与输入](performance-display.md)及[同任务比较](../tests/comparisons/README.md)。请用相同场景与版本复测，桌面帧间隔不能代表用户手机的触摸延迟。
+
 ## 1.0.0-dev.2
 
 这次私有预览修复了拖动、手势、交接和录制中的边界问题。可从[需求索引](project/traceability.md)查看原实现与验收票。迁移时用新压缩包替换旧依赖并重装，先检查录制工具是否复用目标名称。
