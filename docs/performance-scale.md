@@ -4,11 +4,11 @@
 
 ## 复跑
 
-在待测库仓的干净检出中安装固定依赖。两侧使用同一套测量代码、Vite 版本和 Chrome 进程。基线取自官网实际安装的 dev.2 包所指的源码。只传入自己信任的本地库检出路径。
+在待测库仓的干净检出中安装固定依赖。两侧使用同一套测量代码、Vite 版本和 Chrome 进程。基线取自官网实际安装的 dev.3 包所指的源码。只传入自己信任的本地库检出路径。
 
 ```sh
 ./tools/dev install --frozen-lockfile
-git worktree add --detach ../bd-baseline 70fe998110c56749c3f7ea56e57d14ad4f3e3f13
+git worktree add --detach ../bd-baseline d137f3b7ad88811d8c305665723cc8940c6c00f7
 ./tools/dev exec node tools/performance/scale-run.mjs --baseline ../bd-baseline --output scale-local.json
 ```
 
