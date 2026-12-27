@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
+import { checkRelease } from './budgets.mjs'
 import { bundle, fingerprint, runtimeInfo } from './runtime.mjs'
 import { summarize } from './scale.mjs'
 
-const files = [
+export const releaseFiles = [
   'tools/performance/release-run.mjs',
   'tools/performance/runtime.mjs',
   'tools/performance/scale.mjs',
@@ -139,9 +140,9 @@ function times(rounds) {
   )
 }
 
-export async function verifyReleases(report, sources) {
+async function verifySamples(report, sources) {
   assert.deepEqual(report.sources, sources)
-  assert.equal(report.workloadSha256, await fingerprint(files))
+  assert.equal(report.workloadSha256, await fingerprint(releaseFiles))
   assert.deepEqual(report.environment.viewport, viewport)
   assert.equal(report.environment.headless, true)
   assert.deepEqual(
@@ -156,8 +157,13 @@ export async function verifyReleases(report, sources) {
     }
 }
 
+export async function verifyReleases(report, sources) {
+  await verifySamples(report, sources)
+  for (const result of report.results) checkRelease(result)
+}
+
 async function run(before, after) {
-  const workloadSha256 = await fingerprint(files)
+  const workloadSha256 = await fingerprint(releaseFiles)
   const sources = { before: await runtimeInfo(before), after: await runtimeInfo(after) }
   const scripts = {
     before: await bundle(before, 'gestures'),
@@ -193,7 +199,8 @@ async function run(before, after) {
       report.results.push(item)
       console.error('Measured releases', count, item.before.p50, item.after.p50)
     }
-    await verifyReleases(report, {
+    // Preserve slow but valid samples for diagnosis. Publication applies budgets.
+    await verifySamples(report, {
       before: await runtimeInfo(before),
       after: await runtimeInfo(after),
     })

@@ -114,3 +114,16 @@ export function checkPair({ kind, count, before, after }) {
   if (kind === 'pan' && count >= 1000)
     assert.ok(before.p95 > 0 && after.p95 <= before.p95 * 0.75, `${id} P95 did not fall by 25%`)
 }
+
+// Independent of move costs. Preserve the previous best release tails even
+// when an unusually slow dev.3 comparison would make any gain look good.
+export function checkRelease({ count, before, after }) {
+  const limit =
+    count < 1000
+      ? Math.min(1, before.p95 * 1.1 + 0.2)
+      : Math.min(count === 1000 ? 1 : 4.6, before.p95 * 0.75)
+  assert.ok(
+    before.p95 > 0 && after.p95 > 0 && within(after.p95, limit),
+    `pan × ${count} release P95: ${before.p95} → ${after.p95} ms, expected (0, ${limit}]`,
+  )
+}
