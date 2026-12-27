@@ -640,3 +640,55 @@ export async function verifyStoppedRelease(page) {
     ['end', 230],
   ])
 }
+
+// A window capture handler runs before the document observes the change. A
+// document bubble handler may run after that snapshot but before the callbacks.
+export async function verifyVisibility(page) {
+  for (const phase of ['window', 'document', 'active', 'blocked']) {
+    const result = await page.evaluate((phase) => {
+      const { gestures, send } = window
+      const el = document.createElement('div')
+      const trace = []
+      const early = phase === 'window' ? window : document
+      early.addEventListener(
+        'visibilitychange',
+        (e) => {
+          if (phase === 'blocked') e.stopImmediatePropagation()
+          send(el, 'down', 40, 2)
+        },
+        { capture: phase === 'window', once: true },
+      )
+      const bindings = Array.from({ length: 8 }, (_, i) =>
+        gestures(el, {
+          recognizers: phase === 'blocked' ? ['transform'] : ['multi'],
+          onGesture: (e) => {
+            if (e.phase === 'end' || e.phase === 'cancel') trace.push([i, e.reason ?? e.phase])
+            else if (e.phase === 'start' && phase === 'blocked') trace.push([i, e.contacts.length])
+          },
+        }),
+      )
+      if (phase === 'active' || phase === 'blocked') send(el, 'down', 10, 1)
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+      try {
+        document.dispatchEvent(new Event('visibilitychange'))
+      } finally {
+        delete document.hidden
+      }
+      send(document.body, 'move', 90, 2)
+      send(document.body, 'up', 100, 2)
+      send(document.body, 'up', 45, 1)
+      for (const binding of bindings) binding.destroy()
+      return trace
+    }, phase)
+    const sequence = (value) => Array.from({ length: 8 }, (_, i) => [i, value])
+    assert.deepEqual(
+      result,
+      phase === 'blocked'
+        ? [...sequence(2), ...sequence('end')]
+        : phase === 'active'
+          ? [...sequence('hidden'), ...sequence('end')]
+          : sequence(phase === 'window' ? 'hidden' : 'end'),
+      phase,
+    )
+  }
+}
