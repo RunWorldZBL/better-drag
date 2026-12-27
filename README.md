@@ -1,10 +1,10 @@
-[![Better Drag · Pick it up. Make it fly.](docs/brand/readme.png)](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/)
+[![Better Drag · Pick it up. Make it fly.](docs/brand/readme.png)](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/)
 
 <p align="center">
-  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/examples/">🚀 <strong>Play live</strong></a> &nbsp; · &nbsp;
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/examples/">🚀 <strong>Play live</strong></a> &nbsp; · &nbsp;
   <a href="#quick-start">Quick start</a> &nbsp; · &nbsp;
-  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/api/">API reference</a> &nbsp; · &nbsp;
-  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/performance/">Benchmarks</a> &nbsp; · &nbsp;
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/api/">API reference</a> &nbsp; · &nbsp;
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/performance/">Benchmarks</a> &nbsp; · &nbsp;
   <a href="README.zh-CN.md">简体中文</a>
 </p>
 
@@ -12,29 +12,29 @@
 
 Better Drag is a headless TypeScript library for Web, React and React Native. Start with `drag(tile)`. The core weighs **5,310 B gzipped**, with **zero runtime dependencies** and **zero telemetry**. [MIT licensed](LICENSE).
 
-[![Inertia, grid snapping, and two-finger transforms. Open the live demos.](docs/brand/showcase.gif)](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/examples/)
+[![Inertia, grid snapping, and two-finger transforms. Open the live demos.](docs/brand/showcase.gif)](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/examples/)
 
 <p align="center">
-  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/inertia/">01　Inertia</a> &nbsp; · &nbsp;
-  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/snap/">02　Snap to grid</a> &nbsp; · &nbsp;
-  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/transform/">03　Pinch &amp; rotate</a>
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/inertia/">01　Inertia</a> &nbsp; · &nbsp;
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/snap/">02　Snap to grid</a> &nbsp; · &nbsp;
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/transform/">03　Pinch &amp; rotate</a>
 </p>
 
 ## 10,000 handles. One flick. Just 0.2 ms at P95.
 
-[![10,000 bindings, one active. Release P95 fell from 11.1 ms to 0.2 ms.](docs/brand/release.png)](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/performance/#compare)
+[![10,000 bindings, one active. Release P95 fell from 11.1 ms to 0.2 ms.](docs/brand/release.png)](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/performance/#compare)
 
-We bound 10,000 pan gestures on the same Mac in Chrome 159, then dragged one target at a time. Across 80 releases per version, P95 synchronous `pointerup` processing fell from **11.1 ms to 0.2 ms**. That's **98.2% less time**. A single binding stayed at 0.2 ms. Timing ends at event bubbling and excludes queueing, momentum and display latency.
+**1.0.0 ships the dev.4 runtime.** For this dev.3 to dev.4 comparison, we bound 10,000 pan gestures on the same Mac in Chrome 159, then dragged one target at a time. Across 80 releases per version, P95 synchronous `pointerup` processing fell from **11.1 ms to 0.2 ms**. That's **98.2% less time**. A single binding stayed at 0.2 ms. Timing ends at event bubbling and excludes queueing, momentum and display latency.
 
-[Explore the numbers](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/performance/#compare) · [Full results and trade-offs](docs/performance.md) · [Raw release samples](reports/release-cost.json)
+[Explore the numbers](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/performance/#compare) · [Full results and trade-offs](docs/performance.md) · [Raw release samples](reports/release-cost.json)
 
 ## Quick start
 
-[Download the dev.4 package](https://github.com/RunWorldZBL/better-drag-docs/raw/af3ff83daf217d8944dbb7f00aad2f0eb01d08da/vendor/d9c145a5e55d02d4/better-drag-1.0.0-dev.4.tgz) and put it next to your app’s `package.json`. This open-source development preview is available from GitHub. A stable npm release is still ahead.
-
 ```sh
-npm install ./better-drag-1.0.0-dev.4.tgz
+npm install better-drag
 ```
+
+[npm 1.0.0](https://www.npmjs.com/package/better-drag/v/1.0.0) · For offline use, run `npm pack better-drag@1.0.0` while online, copy the archive into your app, then run `npm install ./better-drag-1.0.0.tgz`.
 
 ```ts
 import { drag } from 'better-drag'
@@ -83,13 +83,13 @@ The optional preview queue can flush a single control on release while other con
 
 | Playground | Try this |
 | --- | --- |
-| [Nested panel](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/nested/) | Pull the panel to its limit. Pass the remaining travel to the list, or require another press. |
-| [Multi-select board](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/board/?gripOnly=true&capacity=6) | Select three cards, then drag a six-dot handle to move the whole group. |
-| [Photo controls](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/photo/) | Drag the spot of light, then slide the rulers to change exposure and warmth. |
-| [Virtual list](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/virtual/) | Render a small window of rows while targeting positions in the whole list. |
-| [Async preview](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/lab/preview/?compareKeys=true&flushOnRelease=true&debounce=500&latency=120) | Let go of the slider. Preview A starts immediately while B waits for the debounce timer. |
+| [Nested panel](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/nested/) | Pull the panel to its limit. Pass the remaining travel to the list, or require another press. |
+| [Multi-select board](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/board/?gripOnly=true&capacity=6) | Select three cards, then drag a six-dot handle to move the whole group. |
+| [Photo controls](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/photo/) | Drag the spot of light, then slide the rulers to change exposure and warmth. |
+| [Virtual list](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/virtual/) | Render a small window of rows while targeting positions in the whole list. |
+| [Async preview](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/preview/?compareKeys=true&flushOnRelease=true&debounce=500&latency=120) | Let go of the slider. Preview A starts immediately while B waits for the debounce timer. |
 
-**[All 27 interactive examples →](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/en/examples/)**　Tune a gesture on your phone, check the curves and copy the code.
+**[All 27 interactive examples →](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/examples/)**　Tune a gesture on your phone, check the curves and copy the code.
 
 <details>
 <summary><strong>Choose from 12 entry points</strong></summary>

@@ -81,6 +81,32 @@ const baseline = {
   runtimeSha256: '4b3fe118625f9462cf0bf7fb4f833412aa76b1c659fda1716805751f86338b98',
 }
 
+// The first stable SDK promotes exactly the measured dev.4 runtime. Preserve
+// the original labels in every sample, including comparisons shown by the site.
+const measured = {
+  revision: '26f545c4ae2a96da646c486cb78a448e5ad3a916',
+  version: '1.0.0-dev.4',
+}
+
+export function verifyPromotion(subject, original, current) {
+  assert.equal(subject.revision, measured.revision)
+  assert.equal(subject.version, measured.version)
+  assert.equal(original.version, measured.version)
+  assert.equal(original.name, 'better-drag')
+  assert.deepEqual(current, {
+    ...original,
+    version: '1.0.0',
+    homepage: 'https://runworldzbl.github.io/better-drag-site/',
+  })
+}
+
+function publishedVersion(subject) {
+  const original = JSON.parse(execFileSync('git', ['show', `${measured.revision}:publish.json`]))
+  const current = JSON.parse(readFileSync('publish.json', 'utf8'))
+  verifyPromotion(subject, original, current)
+  return current.version
+}
+
 export async function verifyScale(report) {
   assert.equal(report.mode, 'full')
   timestamp(report.recordedAt)
@@ -93,8 +119,7 @@ export async function verifyScale(report) {
   assert.deepEqual(before, baseline, 'Expected the released dev.3 baseline')
   const { version, runtimeSha256, clean } = await runtimeInfo()
   assert.equal(clean, true, 'Commit runtime changes before verifying evidence')
-  assert.equal(version, '1.0.0-dev.4')
-  assert.equal(after.version, version)
+  assert.equal(version, publishedVersion(after))
   assert.equal(after.runtimeSha256, runtimeSha256, 'Measurements do not match current code')
   assert.notEqual(after.runtimeSha256, baseline.runtimeSha256)
   assert.equal(after.clean, true)
@@ -104,17 +129,9 @@ export async function verifyScale(report) {
   // has to identify an ancestor with the measured runtime and lockfile.
   execFileSync('git', ['merge-base', '--is-ancestor', baseline.revision, after.revision])
   execFileSync('git', ['merge-base', '--is-ancestor', after.revision, 'HEAD'])
-  execFileSync('git', ['diff', '--quiet', 'HEAD', '--', 'pnpm-lock.yaml'])
-  execFileSync('git', [
-    'diff',
-    '--quiet',
-    after.revision,
-    'HEAD',
-    '--',
-    'packages',
-    'publish.json',
-    'pnpm-lock.yaml',
-  ])
+  const inputs = ['packages', 'pnpm-lock.yaml', 'tsconfig.build.json', 'tsconfig.json']
+  execFileSync('git', ['diff', '--quiet', 'HEAD', '--', ...inputs, 'publish.json'])
+  execFileSync('git', ['diff', '--quiet', after.revision, 'HEAD', '--', ...inputs])
   assert.deepEqual(
     report.scenarios.map(({ kind, count }) => ({ kind, count })),
     cases,
@@ -126,7 +143,6 @@ export function verifyPeers(report, sources, baselineDirectory) {
   assert.equal(report.quick, false)
   timestamp(report.recordedAt)
   assert.deepEqual(sources.before, baseline, 'Expected the released dev.3 baseline')
-  verify(report, baselineDirectory)
   for (const [name, ref] of [
     ['baseline', 'before'],
     ['candidate', 'after'],
@@ -136,6 +152,12 @@ export function verifyPeers(report, sources, baselineDirectory) {
     assert.equal(subject.version, sources[ref].version)
     assert.equal(subject.license, 'MIT')
   }
+  // The unchanged comparison runner compares the candidate to the local
+  // manifest. Validate the archived identity above, then give that runner a
+  // transient view of the current version. Digests and samples stay untouched.
+  const version = publishedVersion(sources.after)
+  const candidate = { ...report.subjects.candidate, version }
+  verify({ ...report, subjects: { ...report.subjects, candidate } }, baselineDirectory)
   assert.equal(
     report.subjects.baseline.sourceDigest,
     'f6b134bb319509fd0b5046d8b681a2be099b7f30144ea47cebdecf8038dfa048',

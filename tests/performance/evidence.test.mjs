@@ -195,3 +195,33 @@ test('baseline and soak reports must match the current sources and comparison en
     await assert.rejects(verifyStandalone(p, s, environment))
   }
 })
+
+test('only the verified dev.4 build can supply measurements for 1.0.0', async () => {
+  const { verifyPromotion, verifyPeers } = await import('../../tools/performance/evidence.mjs')
+  const { sources } = JSON.parse(readFileSync('reports/scale.json'))
+  const original = JSON.parse(
+    execFileSync('git', ['show', `${sources.after.revision}:publish.json`]),
+  )
+  const current = JSON.parse(readFileSync('publish.json'))
+  verifyPromotion(sources.after, original, current)
+  for (const change of [
+    { name: 'other' },
+    { version: '1.0.1' },
+    { homepage: 'https://example.org/' },
+    { main: './different.js' },
+    { dependencies: {} },
+    { license: 'ISC' },
+  ])
+    assert.throws(() => verifyPromotion(sources.after, original, { ...current, ...change }))
+  const peers = JSON.parse(readFileSync('reports/comparison.json'))
+  const before = structuredClone(peers)
+  verifyPeers(peers, sources)
+  assert.deepEqual(peers, before)
+  for (const change of [{ version: current.version }, { revision: '0'.repeat(40) }]) {
+    const modified = structuredClone(peers)
+    Object.assign(modified.subjects.candidate, change)
+    assert.throws(() =>
+      verifyPeers(modified, { ...sources, after: { ...sources.after, ...change } }),
+    )
+  }
+})

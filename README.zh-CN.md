@@ -1,10 +1,10 @@
-[![Better Drag · 按下，甩开。让界面飞起来。](docs/brand/readme-zh.png)](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/)
+[![Better Drag · 按下，甩开。让界面飞起来。](docs/brand/readme-zh.png)](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/)
 
 <p align="center">
-  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/examples/">🚀 <strong>在线试玩</strong></a> &nbsp; · &nbsp;
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/examples/">🚀 <strong>在线试玩</strong></a> &nbsp; · &nbsp;
   <a href="#快速开始">快速开始</a> &nbsp; · &nbsp;
-  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/api/">API 参考</a> &nbsp; · &nbsp;
-  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/performance/">性能实测</a> &nbsp; · &nbsp;
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/api/">API 参考</a> &nbsp; · &nbsp;
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/performance/">性能实测</a> &nbsp; · &nbsp;
   <a href="README.md">English</a>
 </p>
 
@@ -12,29 +12,29 @@
 
 Better Drag 是一套无样式的 TypeScript 拖拽与手势库。写下 `drag(tile)` 就能开拖。**核心仅 5,310 B gzip，零运行时依赖，零遥测**。支持 Web、React 和 React Native，采用 [MIT 许可](LICENSE)。
 
-[![惯性滑行、网格吸附、双指缩放与旋转。点击试玩。](docs/brand/showcase-zh.gif)](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/examples/)
+[![惯性滑行、网格吸附、双指缩放与旋转。点击试玩。](docs/brand/showcase-zh.gif)](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/examples/)
 
 <p align="center">
-  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/inertia/">01　惯性滑行</a> &nbsp; · &nbsp;
-  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/snap/">02　网格吸附</a> &nbsp; · &nbsp;
-  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/transform/">03　双指变换</a>
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/inertia/">01　惯性滑行</a> &nbsp; · &nbsp;
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/snap/">02　网格吸附</a> &nbsp; · &nbsp;
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/transform/">03　双指变换</a>
 </p>
 
 ## 一万个把手，一次松手，P95 仅 0.2 毫秒
 
-[![一万个绑定中仅一个活动，松手 P95 从 11.1 ms 降至 0.2 ms。](docs/brand/release-zh.png)](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/performance/#compare)
+[![一万个绑定中仅一个活动，松手 P95 从 11.1 ms 降至 0.2 ms。](docs/brand/release-zh.png)](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/performance/#compare)
 
-同一台 Mac 的 Chrome 159 中，页面绑定 10,000 个平移手势，每次只拖一个。每版测了 80 次松手，`pointerup` 同步处理的 P95 从 **11.1 ms 降至 0.2 ms**，耗时减少 **98.2%**。单个绑定两版均为 0.2 ms。这里计到事件冒泡结束，排队、后续惯性和屏幕显示另计。
+**1.0.0 沿用 dev.4 的运行时。** 以下比较 dev.3 和 dev.4。在同一台 Mac 的 Chrome 159 中，页面绑定 10,000 个平移手势，每次只拖一个。每版测了 80 次松手，`pointerup` 同步处理的 P95 从 **11.1 ms 降至 0.2 ms**，耗时减少 **98.2%**。单个绑定两版均为 0.2 ms。这里计到事件冒泡结束，排队、后续惯性和屏幕显示另计。
 
-[切换规模和百分位](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/performance/#compare) · [看完整报告和取舍](docs/performance.md) · [复算原始样本](reports/release-cost.json)
+[切换规模和百分位](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/performance/#compare) · [看完整报告和取舍](docs/performance.md) · [复算原始样本](reports/release-cost.json)
 
 ## 快速开始
 
-[下载 dev.4 安装包](https://github.com/RunWorldZBL/better-drag-docs/raw/af3ff83daf217d8944dbb7f00aad2f0eb01d08da/vendor/d9c145a5e55d02d4/better-drag-1.0.0-dev.4.tgz)，放到项目的 `package.json` 旁边。当前是开源开发预览版，尚未向 npm 发布正式版。
-
 ```sh
-npm install ./better-drag-1.0.0-dev.4.tgz
+npm install better-drag
 ```
+
+[npm 1.0.0](https://www.npmjs.com/package/better-drag/v/1.0.0) · 需要离线安装时，在联网环境运行 `npm pack better-drag@1.0.0`，将压缩包复制到应用目录，再运行 `npm install ./better-drag-1.0.0.tgz`。
 
 ```ts
 import { drag } from 'better-drag'
@@ -83,13 +83,13 @@ export function bindTasks(list: HTMLElement) {
 
 | 试试这个 | 你可以亲手验证 |
 | --- | --- |
-| [接力滚动](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/nested/) | 面板到顶就把剩余位移交给列表，或者松手后再拖第二段。 |
-| [跨列看板](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/board/?gripOnly=true&capacity=6) | 勾选三张卡，拖动六点把手，一次把它们送进另一列。 |
-| [照片编辑](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/photo/) | 拖动照片上的光斑，再滑动两把标尺，分别调整曝光和色温。 |
-| [虚拟列表](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/virtual/) | 让屏幕只画出一小段列表，拖动时位置仍按整个列表计算。 |
-| [异步预览](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/preview/?compareKeys=true&flushOnRelease=true&debounce=500&latency=120) | 松开滑块，A 立即开始处理，B 继续等待防抖计时结束。 |
+| [接力滚动](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/nested/) | 面板到顶就把剩余位移交给列表，或者松手后再拖第二段。 |
+| [跨列看板](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/board/?gripOnly=true&capacity=6) | 勾选三张卡，拖动六点把手，一次把它们送进另一列。 |
+| [照片编辑](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/photo/) | 拖动照片上的光斑，再滑动两把标尺，分别调整曝光和色温。 |
+| [虚拟列表](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/virtual/) | 让屏幕只画出一小段列表，拖动时位置仍按整个列表计算。 |
+| [异步预览](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/preview/?compareKeys=true&flushOnRelease=true&debounce=500&latency=120) | 松开滑块，A 立即开始处理，B 继续等待防抖计时结束。 |
 
-**[全部 27 个交互示例 →](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/examples/)**　用手机试手感，改参数，看曲线，把喜欢的那一版代码带走。
+**[全部 27 个交互示例 →](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/examples/)**　用手机试手感，改参数，看曲线，把喜欢的那一版代码带走。
 
 <details>
 <summary><strong>按需导入 · 12 个入口，一张表看懂</strong></summary>
