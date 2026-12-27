@@ -28,6 +28,8 @@ For a single list call `sortable(container)`. Direct HTML children are sortable,
 
 `layout` accepts vertical (default), horizontal, grid or tree. Grid uses left-to-right rows in DOM order. For nonvirtual lists, default pointer insertion checks current row geometry in DOM order until the gap is known. For custom flows supply `insert(point, rects)`, which receives a fresh snapshot of all eligible rendered rows on each pointer update. All positions are client coordinates in CSS pixels. A gap index refers to the target **before** removal, from zero to the total row count inclusive.
 
+During controlled pointer sorting, default vertical, horizontal and grid layouts collect eligible children in progressively larger batches, stopping once the gap is known. A gap near the end can still require the entire list. Each update starts a fresh scan so changes to selectors, order and layout take effect immediately. Automatic placement keeps the complete row snapshot for validation, including while a drop is pending. Trees, custom `insert`, `accept` or `placeholder` callbacks and keyboard navigation also keep the full sequence.
+
 ## State and virtual windows
 
 ```ts

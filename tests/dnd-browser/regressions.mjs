@@ -33,6 +33,99 @@ export async function regressions({
     await setup(html)
     await page.evaluate(() => window.dnd.destroy())
   }
+  await check('controlled sorting sees only current matching direct HTML children', async () => {
+    await fresh(`<section id="a">
+      <svg class="row" style="display:none"></svg>
+      <aside hidden><div class="row">nested</div></aside>
+      <div class="row">A</div><div data-include>B</div><div class="row">C</div>
+    </section>`)
+    await page.evaluate(() => {
+      const list = document.querySelector('#a')
+      window.dnd.sortable(list, {
+        mode: 'controlled',
+        items: ':scope.row:not(.excluded), [data-include]',
+        autoScroll: false,
+        onMove: (_, drop) => window.dnd.log.push(drop.index),
+        onDrop: (drop) => window.dnd.log.push([drop.indices[0], drop.index]),
+      })
+    })
+    await down()
+    await page.mouse.move(60, 91)
+    await page.locator('#a').evaluate((list) => {
+      list.querySelector('[data-include]').removeAttribute('data-include')
+    })
+    await page.mouse.move(60, 92)
+    await page.locator('#a').evaluate((list) => {
+      list.prepend(list.lastElementChild)
+      const extra = document.createElement('div')
+      extra.className = 'row'
+      list.append(extra)
+    })
+    await page.mouse.move(60, 93)
+    await page.locator('#a').evaluate((list) => {
+      list.firstElementChild.remove()
+      list.lastElementChild.classList.add('excluded')
+    })
+    await page.mouse.move(60, 94)
+    await up()
+    assert.deepEqual(await trace(), [2, 1, 2, 1, 1, [0, 1]])
+    await clean()
+  })
+  await check('a controlled preview near the start does not rescan distant selectors', async () => {
+    await fresh(
+      `<section id="a" style="height:160px;overflow:auto">${'<div data-row>A</div>'.repeat(500)}</section>`,
+    )
+    await page.evaluate(() => {
+      const list = document.querySelector('#a')
+      let matches = 0
+      for (const row of list.children) {
+        const test = row.matches.bind(row)
+        row.matches = (selector) => {
+          matches++
+          return test(selector)
+        }
+      }
+      window.dnd.sortable(list, {
+        mode: 'controlled',
+        items: '[data-row]',
+        autoScroll: false,
+        onStart() {
+          matches = 0
+        },
+        onMove(_, drop) {
+          window.dnd.log.push([drop.index, matches])
+          matches = 0
+        },
+      })
+    })
+    await down()
+    await page.mouse.move(60, 90)
+    await page.locator('#a').evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+    })
+    await page.mouse.move(60, 175)
+    await up()
+    const moves = await trace()
+    assert.deepEqual(
+      moves.map(([index]) => index),
+      [2, 500, 500],
+    )
+    assert.ok(moves[0][1] < 20, JSON.stringify(moves))
+    await clean()
+  })
+  await check('automatic drops still detect a reordered tail during async approval', async () => {
+    await setup(rows, { pending: true, autoScroll: false })
+    await down()
+    await page.mouse.move(60, 26)
+    await up()
+    await page.locator('#a').evaluate((list) => {
+      list.insertBefore(list.lastElementChild, list.children[1])
+      window.dnd.resolveDrop()
+    })
+    assert.deepEqual(await trace(), ['stale'])
+    assert.equal(await order(), 'ACB')
+    await clean()
+  })
   const measuredList = async () => {
     await fresh(
       `<section id="a" style="height:160px;overflow:auto">${'<div>A</div>'.repeat(500)}</section>`,

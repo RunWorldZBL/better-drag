@@ -62,7 +62,7 @@ export function insertionIndex(
   rects: readonly DragRect[],
   layout: SortLayout = 'vertical',
 ): number {
-  return findGap(point, rects.length, (i) => rects[i] as DragRect, layout)
+  return findGap(point, (i) => (i < rects.length ? rects[i] : undefined), layout)
 }
 
 /** Preorder indices of a root and its descendants. The first depth is zero. */
