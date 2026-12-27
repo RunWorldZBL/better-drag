@@ -23,6 +23,7 @@ test('a correct last gap cannot hide a missed move, wrong target or earlier bad 
     startMs: 0,
     mountMs: 1,
     releaseMs: 0.5,
+    releasedOnce: true,
     destroyMs: 1,
   }
   const cross = { kind: 'cross', count: 1000 }
@@ -106,4 +107,27 @@ test('rejects a leftover placeholder at release even if destroy eventually remov
     ),
     /leftover overlay/,
   )
+})
+
+test('a callback with the right position only counts during the real release', async (t) => {
+  const { chromium } = await import('playwright-core')
+  const { trial } = await import('../../tools/performance/scale-run.mjs')
+  const { bundle } = await import('../../tools/performance/runtime.mjs')
+  const browser = await chromium.launch(
+    process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' },
+  )
+  t.after(() => browser.close())
+  const source = await bundle('.', 'gestures')
+  const early = `;{
+ const bind=window.library.gestures
+ window.library.gestures=(el,opts)=> {
+   let moves=0
+   return bind(el,{...opts,onGesture(e){
+     if(e.phase==='end')return
+     opts.onGesture(e)
+     if(++moves===20)opts.onGesture({...e,phase:'end'})
+   }})
+ }
+ }`
+  await assert.rejects(trial(browser, { kind: 'pan', count: 1 }, source + early, 12), /release/)
 })

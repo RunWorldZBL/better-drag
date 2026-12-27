@@ -21,6 +21,7 @@ export const cases = [
 ]
 const time = (n) => Number.isFinite(n) && n >= 0
 export function validateTrial({ kind }, steps, trial) {
+  assert.equal(trial.releasedOnce, true, 'expected a single release during pointerup')
   assert.equal(trial.work.length, steps, 'one timed event per requested move')
   assert.ok(trial.work.every(time))
   assert.ok([trial.startMs, trial.mountMs, trial.releaseMs, trial.destroyMs].every(time))

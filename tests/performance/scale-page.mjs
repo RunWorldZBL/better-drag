@@ -4,6 +4,14 @@ export function mount({ kind, count }) {
   const handles = []
   let capture = 0
   let pressing = false
+  let up
+  let releases = 0
+  let releasedDuringUp = false
+  function released(value) {
+    releasedDuringUp = !!up && up.eventPhase !== Event.NONE
+    releases++
+    trace.drop = value
+  }
   let position
   function report(value) {
     if (!pressing) return
@@ -32,6 +40,7 @@ export function mount({ kind, count }) {
     (e) => {
       if (e.isTrusted) {
         capture = performance.now()
+        up = e
         pressing = false
       }
     },
@@ -57,6 +66,8 @@ export function mount({ kind, count }) {
         handles.push(
           drag(elements, {
             threshold: 0,
+            onRelease: (e) => released(e.position.y),
+            onCancel: () => trace.stale++,
             onChange: (e) => {
               report(e.position.y)
             },
@@ -69,7 +80,8 @@ export function mount({ kind, count }) {
               recognizers: ['pan'],
               onGesture: (e) => {
                 if (i !== 0) trace.stale++
-                if (e.phase === 'end') trace.drop = e.translation.y
+                if (e.phase === 'end') released(e.translation.y)
+                else if (e.phase === 'cancel') trace.stale++
                 else report(e.translation.y)
               },
             }),
@@ -96,7 +108,7 @@ export function mount({ kind, count }) {
               report(p?.index)
             },
             onDrop: (p) => {
-              trace.drop = p.index
+              released(p.index)
               trace.target = lists.indexOf(p.to)
             },
             onCancel: () => {
@@ -124,7 +136,10 @@ export function mount({ kind, count }) {
     window.addEventListener(
       'pointerup',
       (e) => {
-        if (e.isTrusted) trace.releaseMs = performance.now() - capture
+        if (e.isTrusted) {
+          trace.releaseMs = performance.now() - capture
+          trace.releasedOnce = releasedDuringUp && e === up && releases === 1
+        }
       },
       { once: true },
     )
@@ -132,10 +147,12 @@ export function mount({ kind, count }) {
   const overlays = () => document.querySelectorAll('[data-bd-preview],[data-bd-placeholder]').length
   window.finish = () => {
     trace.stale += overlays()
-    if (kind === 'drag') trace.drop = main.firstElementChild.getBoundingClientRect().top
+    if (kind === 'drag' && trace.drop !== main.firstElementChild.getBoundingClientRect().top)
+      trace.stale++
     const start = performance.now()
     for (const h of handles) h.destroy()
     trace.destroyMs = performance.now() - start
+    trace.releasedOnce = trace.releasedOnce && releases === 1
     trace.stale += overlays()
     return trace
   }
