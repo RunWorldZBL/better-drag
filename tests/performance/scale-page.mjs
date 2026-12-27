@@ -5,6 +5,11 @@ export function mount({ kind, count }) {
   let capture = 0
   let pressing = false
   let position
+  function report(value) {
+    if (!pressing) return
+    if (position !== undefined) trace.stale++
+    position = value
+  }
   const trace = { work: [], positions: [], target: 0, stale: 0 }
   window.addEventListener(
     'pointerdown',
@@ -44,7 +49,7 @@ export function mount({ kind, count }) {
           drag(elements, {
             threshold: 0,
             onChange: (e) => {
-              position = e.position.y
+              report(e.position.y)
             },
           }),
         )
@@ -56,7 +61,7 @@ export function mount({ kind, count }) {
               onGesture: (e) => {
                 if (i !== 0) trace.stale++
                 if (e.phase === 'end') trace.drop = e.translation.y
-                else position = e.translation.y
+                else report(e.translation.y)
               },
             }),
           )
@@ -78,7 +83,8 @@ export function mount({ kind, count }) {
             layout: kind === 'grid' ? 'grid' : 'vertical',
             virtual: kind === 'virtual' ? { count, size: 40 } : undefined,
             onMove: (_, p) => {
-              position = p?.index
+              if (pressing && p?.to !== lists.at(-1)) trace.stale++
+              report(p?.index)
             },
             onDrop: (p) => {
               trace.drop = p.index
@@ -103,12 +109,21 @@ export function mount({ kind, count }) {
   window.measure = () => {
     pressing = true
   }
+  window.addEventListener(
+    'pointerup',
+    () => {
+      pressing = false
+    },
+    true,
+  )
+  const overlays = () => document.querySelectorAll('[data-bd-preview],[data-bd-placeholder]').length
   window.finish = () => {
+    trace.stale += overlays()
     if (kind === 'drag') trace.drop = main.firstElementChild.getBoundingClientRect().top
     const start = performance.now()
     for (const h of handles) h.destroy()
     trace.destroyMs = performance.now() - start
-    trace.stale += document.querySelectorAll('[data-bd-preview],[data-bd-placeholder]').length
+    trace.stale += overlays()
     return trace
   }
 }
