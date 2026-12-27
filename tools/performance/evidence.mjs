@@ -5,6 +5,7 @@ import { verify } from '../../tests/comparisons/report.mjs'
 import { checkBaseline, checkPair } from './budgets.mjs'
 import { analyzePanel, validateScreen } from './display.mjs'
 import { panelFiles, tasks } from './panel-run.mjs'
+import { verifyReleases } from './release-run.mjs'
 import { fingerprint, runtimeInfo } from './runtime.mjs'
 import { cases, summarize, validateTrial } from './scale.mjs'
 import { scaleFiles } from './scale-run.mjs'
@@ -134,11 +135,13 @@ export async function verifyReports(baselineDirectory) {
   const scale = load('scale')
   const panels = load('display')
   const peers = load('comparison')
+  const releases = load('release-cost')
   checkBaseline(performance)
   await verifyScale(scale)
   await verifyPanels(panels, scale.sources)
   verifyPeers(peers, scale.sources, baselineDirectory)
-  const runs = [scale, peers, ...panels]
+  await verifyReleases(releases, scale.sources)
+  const runs = [scale, peers, releases, ...panels]
   for (const r of runs) {
     assert.equal(r.environment.chrome, performance.chrome.version)
     for (const key of ['os', 'arch', 'node'])
