@@ -61,6 +61,10 @@ test('auditable samples, endpoints and nearest-rank summaries are required', () 
   )
   for (const corrupt of [
     (r) => r.runs.pop(),
+    (r) => (r.runs[0].releaseEvents[0].pointerType = 'mouse'),
+    (r) => (r.runs[0].releaseEvents[0].moves = 11),
+    (r) => (r.runs[0].releaseEvents[0].writes = 11),
+    (r) => (r.runs.at(-1).releaseEvents[0].type = 'outside'),
     (r) => (r.runs[0].samples[1].atMs = -1),
     (r) => (r.runs[0].samples[1].trusted = false),
     (r) => (r.runs[0].samples[1].output = String(r.runs[0].samples[1].output)),
