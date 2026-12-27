@@ -3,13 +3,18 @@ import { chromium } from 'playwright-core'
 import { build } from 'vite'
 import {
   verifyCaptureLoss,
+  verifyForwardedCapture,
   verifyIdReuse,
+  verifyImmediateRelease,
   verifyInterruptOrder,
   verifyInterrupts,
+  verifyNativeRelease,
   verifyNestedInterrupts,
   verifyOverlap,
   verifyReentry,
   verifyRetainedEvents,
+  verifyStoppedRelease,
+  verifyUnrelatedContact,
   verifyWindowSnapshot,
 } from '../tests/gesture-browser/reentry.mjs'
 
@@ -462,10 +467,15 @@ try {
   await verifyInterrupts(page)
   await verifyCaptureLoss(page)
   await verifyIdReuse(page)
+  await verifyImmediateRelease(page)
+  await verifyUnrelatedContact(page)
   await verifyInterruptOrder(page)
   await verifyOverlap(page)
   await verifyWindowSnapshot(page)
   await verifyNestedInterrupts(page)
+  await verifyNativeRelease(page)
+  await verifyForwardedCapture(page)
+  await verifyStoppedRelease(page)
   await verifyRetainedEvents(page, cdp)
   assert.deepEqual(errors, [])
   console.log('Gesture browser checks passed', browser.version())
