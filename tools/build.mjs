@@ -73,7 +73,7 @@ for (const file of ['README.md', 'README.zh-CN.md']) {
     // images to the install or fetching remote media when reading locally.
     .replace(/!\[([^\]\n]+)\]\(docs\/brand\/[\w.-]+\.(?:png|gif)\)/g, '$1')
     .replace(
-      /\]\((docs\/|tests\/|GLOSSARY.md)/g,
+      /\]\((docs\/|tests\/|reports\/|GLOSSARY\.md)/g,
       `](https://github.com/RunWorldZBL/better-drag/blob/${revision}/$1`,
     )
   if (!readme.includes(`./better-drag-${manifest.version}.tgz`))
