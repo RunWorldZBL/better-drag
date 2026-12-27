@@ -25,6 +25,59 @@ export interface GestureBinding {
 // away from the first (innermost) binding that accepted the press.
 const captured = new WeakSet<PointerEvent>()
 
+interface MoveContact {
+  order: number
+  move: ((event: PointerEvent) => void) | undefined
+}
+
+// WindowProxy identity survives iframe navigation, but its listeners do not.
+const movesByDocument = new WeakMap<Document, ReturnType<typeof createMoves>>()
+
+function createMoves(doc: Document, view: Window & typeof globalThis) {
+  const routes = new Map<number, MoveContact[]>()
+  const controller = new view.AbortController()
+  function dispatch(event: PointerEvent) {
+    const route = routes.get(event.pointerId)
+    if (!route) return
+    for (const contact of route) {
+      try {
+        contact.move?.(event)
+      } catch (error) {
+        // Match independent DOM listeners: report the failure and continue dispatch.
+        if (typeof view.reportError === 'function') view.reportError(error)
+        else
+          view.queueMicrotask(() => {
+            throw error
+          })
+      }
+    }
+  }
+  view.addEventListener('pointermove', dispatch, { capture: true, signal: controller.signal })
+  return {
+    count: 0,
+    next: 0,
+    add(id: number, contact: MoveContact) {
+      // Presses bubble from inside out, but moves follow original binding order.
+      const route = [...(routes.get(id) ?? []), contact]
+      routes.set(
+        id,
+        route.sort((a, b) => a.order - b.order),
+      )
+    },
+    remove(id: number, contact: MoveContact) {
+      // Invalidate this press even in a dispatch already in progress.
+      contact.move = undefined
+      const route = routes.get(id)?.filter((other) => other !== contact)
+      if (route?.length) routes.set(id, route)
+      else routes.delete(id)
+    },
+    dispose() {
+      controller.abort()
+      movesByDocument.delete(doc)
+    },
+  }
+}
+
 /** Bind pointer and optional wheel recognition to an element. */
 export function gestures(element: Element, options: WebGestureOptions = {}): GestureBinding {
   const doc = element.ownerDocument
@@ -32,7 +85,7 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
   if (!view) throw new Error('Expected a document with a window')
   const abort = new view.AbortController()
   const { signal } = abort
-  const contacts = new Set<number>()
+  const contacts = new Map<number, MoveContact>()
   let timer: number | undefined
   let box: GestureRect | undefined
   const readBounds = () => box ?? element.getBoundingClientRect()
@@ -50,19 +103,27 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
         return options.local ? { x: 0, y: 0, width: rect.width, height: rect.height } : rect
       }),
   })
+  const moves = movesByDocument.get(doc) ?? createMoves(doc, view)
+  movesByDocument.set(doc, moves)
+  const order = moves.next++
+  const move = (e: PointerEvent) => pointer(e, 'move')
+  moves.count++
   function position(e: MouseEvent) {
     const rect = options.local ? readBounds() : undefined
     return { x: e.clientX - (rect?.x ?? 0), y: e.clientY - (rect?.y ?? 0) }
   }
   function release(id: number) {
+    const contact = contacts.get(id)
+    if (!contact) return
     contacts.delete(id)
+    moves.remove(id, contact)
     if (element.hasPointerCapture(id)) element.releasePointerCapture(id)
     if (!contacts.size) box = undefined
   }
   function clear() {
     view?.clearTimeout(timer)
     timer = undefined
-    for (const id of contacts) release(id)
+    for (const id of contacts.keys()) release(id)
   }
   function run(action: () => void) {
     try {
@@ -90,16 +151,24 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
     run(() => interrupt(id, reason, clock()))
   }
   function destroy() {
+    if (signal.aborted) return
     abort.abort()
+    moves.count--
+    if (moves.count === 0) moves.dispose()
     clear()
     model.destroy()
   }
   function pointer(e: PointerEvent, type: ContactInput['type']) {
     const id = e.pointerId
+    const active = contacts.get(id)
     if (type === 'down') {
-      if (contacts.has(id) || !(options.accept?.(e) ?? e.button === 0) || signal.aborted) return
+      if (active || !(options.accept?.(e) ?? e.button === 0)) return
+      // accept() can synchronously destroy this binding or start the same ID.
+      if (signal.aborted || contacts.has(id)) return
       if (!contacts.size) box = element.getBoundingClientRect()
-      contacts.add(id)
+      const contact = { order, move }
+      contacts.set(id, contact)
+      moves.add(id, contact)
       // Window listeners also handle hosts where pointer capture is unavailable.
       if (!captured.has(e)) {
         try {
@@ -107,12 +176,11 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
           captured.add(e)
         } catch {}
       }
-    } else if (!contacts.has(id)) return
+    } else if (!active) return
     run(() => model.input({ type, id, time: clock(), ...position(e), pointerType: e.pointerType }))
-    if (type === 'up') release(id)
+    if (type === 'up' && contacts.get(id) === active) release(id)
   }
   element.addEventListener('pointerdown', (e) => pointer(e as PointerEvent, 'down'), { signal })
-  view.addEventListener('pointermove', (e) => pointer(e, 'move'), { signal, capture: true })
   view.addEventListener('pointerup', (e) => pointer(e, 'up'), { signal, capture: true })
   view.addEventListener(
     'pointercancel',
