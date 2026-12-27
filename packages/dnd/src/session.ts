@@ -10,7 +10,7 @@ import {
   structure,
   valid,
 } from './drop.ts'
-import { type Entry, rows, type Scope } from './entry.ts'
+import { type Entry, rowReader, rows, type Scope } from './entry.ts'
 import { findGap } from './gap.ts'
 import { keyboardGap, keyboardTarget } from './keyboard.ts'
 import { collisionIndex, type DragRect } from './model.ts'
@@ -363,17 +363,32 @@ export class Session {
     const rects = sorted.map((z) => z.el.getBoundingClientRect())
     const zone = sorted[collisionIndex(this.info.point, box, rects, this.source.opts.collision)]
     if (!zone) return null
-    const children = rows(zone)
-    // Custom insert receives the complete snapshot. Default layouts measure only
-    // through the matching gap, sharing reads with the grid pass and marker.
+    // A controlled list only needs rows through the gap. Automatic commits
+    // need a full snapshot, as do tree validation and custom gap policies.
+    const collect =
+      zone.kind === 'list' &&
+      !automatic(this.source, zone) &&
+      zone.opts.layout !== 'tree' &&
+      !zone.opts.insert &&
+      !zone.opts.accept &&
+      !zone.opts.placeholder
+        ? rowReader(zone)
+        : undefined
+    const children = collect ? collect(0) : rows(zone)
     const rectsItems = zone.opts.insert ? children.map((el) => el.getBoundingClientRect()) : []
-    const read = (i: number) =>
-      (rectsItems[i] ??= (children[i] as HTMLElement).getBoundingClientRect())
+    const read = (i: number) => {
+      // Grow the prefix geometrically to avoid alternating selector and layout
+      // reads one row at a time for gaps far down the list.
+      if (collect && i === children.length) collect(2 * i + 1)
+      const row = children[i]
+      if (row) rectsItems[i] ??= row.getBoundingClientRect()
+      return rectsItems[i]
+    }
     const index =
       zone.opts.insert?.(this.info.point, rectsItems) ??
       (zone.opts.virtual
         ? gapAtPoint(zone, this.info.point, zone.opts.virtual)
-        : findGap(this.info.point, children.length, read, zone.opts.layout))
+        : findGap(this.info.point, read, zone.opts.layout))
     return this.propose(zone, structure(zone, children), index, read)
   }
 
