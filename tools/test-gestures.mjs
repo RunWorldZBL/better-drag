@@ -4,12 +4,14 @@ import { build } from 'vite'
 import {
   verifyCaptureLoss,
   verifyIdReuse,
+  verifyImmediateRelease,
   verifyInterruptOrder,
   verifyInterrupts,
   verifyNestedInterrupts,
   verifyOverlap,
   verifyReentry,
   verifyRetainedEvents,
+  verifyUnrelatedContact,
   verifyWindowSnapshot,
 } from '../tests/gesture-browser/reentry.mjs'
 
@@ -462,6 +464,8 @@ try {
   await verifyInterrupts(page)
   await verifyCaptureLoss(page)
   await verifyIdReuse(page)
+  await verifyImmediateRelease(page)
+  await verifyUnrelatedContact(page)
   await verifyInterruptOrder(page)
   await verifyOverlap(page)
   await verifyWindowSnapshot(page)

@@ -398,3 +398,94 @@ export async function verifyRetainedEvents(page, cdp) {
   assert.ok(after.nodes <= before.nodes + 1, JSON.stringify({ before, after }))
   assert.ok(after.jsEventListeners <= before.jsEventListeners)
 }
+
+export async function verifyImmediateRelease(page) {
+  for (const cause of ['up', 'cancel', 'blur', 'loss']) {
+    const trace = await page.evaluate((cause) => {
+      const { gestures, send } = window
+      const a = document.createElement('div')
+      const b = cause === 'loss' ? a : document.createElement('div')
+      const calls = []
+      let restarted = false
+      const one = gestures(a, {
+        recognizers: ['multi'],
+        accept: () => !restarted,
+        onGesture(e) {
+          if (e.phase === 'start' || restarted) return
+          restarted = true
+          send(b, 'down', 100)
+          send(document.body, 'move', 120)
+          send(document.body, 'up', 130)
+        },
+      })
+      const two = gestures(b, {
+        recognizers: ['multi'],
+        onGesture: (e) => calls.push([e.reason ?? e.phase, e.center.x]),
+      })
+      if (a !== b) send(a, 'down', 10)
+      send(b, 'down', 15)
+      if (cause === 'blur') window.dispatchEvent(new Event('blur'))
+      else if (cause === 'loss')
+        b.dispatchEvent(new PointerEvent('lostpointercapture', { bubbles: true, pointerId: 501 }))
+      else send(document.body, cause, 20)
+      send(document.body, 'move', 150)
+      send(document.body, 'up', 160)
+      one.destroy()
+      two.destroy()
+      return calls
+    }, cause)
+    const done = {
+      up: ['end', 20],
+      cancel: ['pointercancel', 15],
+      blur: ['blur', 15],
+      loss: ['lostcapture', 15],
+    }
+    assert.deepEqual(
+      trace,
+      [['start', 15], ['start', 100], ['update', 120], ['end', 130], done[cause]],
+      cause,
+    )
+  }
+}
+
+export async function verifyUnrelatedContact(page) {
+  for (const cause of ['cancel', 'up', 'loss']) {
+    const calls = await page.evaluate((cause) => {
+      const { gestures, send } = window
+      const el = document.createElement('div')
+      const calls = []
+      const one = gestures(el, {
+        accept: (e) => e.pointerId === 1,
+        recognizers: ['multi'],
+        onGesture: (e) => {
+          if (e.phase !== 'start') send(el, 'down', 100, 2)
+        },
+      })
+      const two = gestures(el, {
+        recognizers: ['multi'],
+        onGesture: (e) => {
+          if (e.id === 2) calls.push([e.reason ?? e.phase, e.center.x])
+        },
+      })
+      send(el, 'down', 15, 1)
+      send(el, 'down', 25, 2)
+      if (cause === 'loss')
+        el.dispatchEvent(new PointerEvent('lostpointercapture', { bubbles: true, pointerId: 1 }))
+      else send(document.body, cause, 20, 1)
+      send(document.body, 'move', 150, 2)
+      send(document.body, 'up', 160, 2)
+      one.destroy()
+      two.destroy()
+      return calls
+    }, cause)
+    assert.deepEqual(
+      calls,
+      [
+        ['start', 25],
+        ['update', 150],
+        ['end', 160],
+      ],
+      cause,
+    )
+  }
+}

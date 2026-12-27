@@ -56,7 +56,7 @@ const routesByDocument = new WeakMap<Document, ReturnType<typeof createRoutes>>(
 const eagerListeners = 4
 
 function createRoutes(doc: Document, view: Window & typeof globalThis) {
-  const routes = new Map<number, Set<Recipient>>()
+  const routes = new Map<number, Map<number, Recipient>>()
   const snapshots = new Map<number, Recipient[]>()
   // A binding can accept several contacts in quick succession. Sort a route
   // only when an event first needs it, then reuse it until membership changes.
@@ -66,7 +66,7 @@ function createRoutes(doc: Document, view: Window & typeof globalThis) {
     const group = routes.get(id)
     if (!group) return
     const route: Recipient[] = []
-    for (const entry of [...group].sort((a, b) => a.order - b.order)) {
+    for (const entry of [...group.values()].sort((a, b) => a.order - b.order)) {
       const position = Math.min(entry.order, eagerListeners - 1)
       route[Math.max(position, route.length)] = entry
     }
@@ -74,6 +74,7 @@ function createRoutes(doc: Document, view: Window & typeof globalThis) {
     return route
   }
   const pending = new WeakMap<Event, Recipient[]>()
+  let presses = 0
   let capacity = 0
   const shared = new view.AbortController()
   let extra: AbortController | undefined
@@ -132,8 +133,11 @@ function createRoutes(doc: Document, view: Window & typeof globalThis) {
       return order
     },
     add(id: number, contact: Recipient) {
-      const group = routes.get(id) ?? new Set<Recipient>()
-      group.add(contact)
+      // Future events target the newest press at each native position.
+      // An enclosing release still holds its own, earlier recipient.
+      const group = routes.get(id) ?? new Map<number, Recipient>()
+      group.set(contact.order, contact)
+      presses++
       routes.set(id, group)
       snapshots.delete(id)
       grow(Math.min(next, group.size + eagerListeners - 1))
@@ -143,10 +147,9 @@ function createRoutes(doc: Document, view: Window & typeof globalThis) {
       contact.active = undefined
       snapshots.delete(id)
       const group = routes.get(id)
-      group?.delete(contact)
-      if (group?.size) return
-      routes.delete(id)
-      if (!routes.size) trim(eagerListeners)
+      if (group?.get(contact.order) === contact) group.delete(contact.order)
+      if (!group?.size) routes.delete(id)
+      if (--presses === 0) trim(eagerListeners)
     },
     dispose() {
       trim(0)
@@ -170,9 +173,11 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
   routes.count++
   // Another binding may start a press while this binding is still waiting
   // for its native interruption callback. Keep the two recognizers separate.
-  function closing(scope: Scope, id?: number) {
+  function closing(scope: Scope, id?: number, duplicate = false) {
     return scope.ending.some(
-      (e) => e.eventPhase && (e.type !== 'pointerup' || (e as PointerEvent).pointerId === id),
+      (e) =>
+        e.eventPhase &&
+        ((!duplicate && e.type !== 'pointerup') || !('pointerId' in e) || e.pointerId === id),
     )
   }
   function input(id?: number) {
@@ -227,7 +232,7 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
     (raw) => {
       const e = raw as PointerEvent
       const id = e.pointerId
-      for (const scope of sessions) if (scope.has(id) && !closing(scope, id)) return
+      for (const scope of sessions) if (scope.has(id) && !closing(scope, id, true)) return
       if (!(options.accept?.(e) ?? e.button === 0) || signal.aborted) return
       input(id).pointer(e, 'down')
     },
@@ -267,7 +272,6 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
     let processing = 0
     function handle(event: Event) {
       const e = event as PointerEvent
-      if (scope !== current && current.has(e.pointerId) && !scope.ending.includes(e)) return
       if (e.type === 'pointercancel') lost(e.pointerId, 'pointercancel')
       else pointer(e, e.type === 'pointerup' ? 'up' : 'move')
     }
