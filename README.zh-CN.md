@@ -8,7 +8,7 @@
   <a href="README.md">English</a>
 </p>
 
-**谁说网页里的东西就得乖乖待在原地？** 抓住一张照片，猛地甩出去。趁它还在滑行，再一把抓回来。 第二根手指落下，照片就能跟着你缩放、旋转。整个过程，手感由你调。
+**谁说网页里的东西就得乖乖待在原地？** 把方块一把甩出去，趁它还在滑行，半路截住。换到海报，双指一捏、一转，缩放和角度就跟着手指走。
 
 Better Drag 是一套无样式的 TypeScript 拖拽与手势库。写下 `drag(tile)` 就能开拖。**核心仅 5,310 B gzip，零运行时依赖，零遥测**。支持 Web、React 和 React Native，采用 [MIT 许可](LICENSE)。
 
@@ -84,10 +84,10 @@ export function bindTasks(list: HTMLElement) {
 | 试试这个 | 你可以亲手验证 |
 | --- | --- |
 | [接力滚动](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/nested/) | 面板到顶就把剩余位移交给列表，或者松手后再拖第二段。 |
-| [跨列看板](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/board/) | 选中几张卡一起挪，拖把手排序，滑标题滚动。 |
-| [照片编辑](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/photo/) | 拖动照片，看标尺和读数跟着走。 |
+| [跨列看板](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/board/?gripOnly=true&capacity=6) | 勾选三张卡，拖动六点把手，一次把它们送进另一列。 |
+| [照片编辑](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/photo/) | 拖动照片上的光斑，再滑动两把标尺，分别调整曝光和色温。 |
 | [虚拟列表](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/virtual/) | 让屏幕只画出一小段列表，拖动时位置仍按整个列表计算。 |
-| [异步预览](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/preview/) | 松开一个滑块立即刷新，另一个继续等待。 |
+| [异步预览](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/lab/preview/?compareKeys=true&flushOnRelease=true&debounce=500&latency=120) | 松开滑块，A 立即开始处理，B 继续等待防抖计时结束。 |
 
 **[全部 27 个交互示例 →](https://runworldzbl.github.io/better-drag-site/v/1.0.0-dev.4/zh-CN/examples/)**　用手机试手感，改参数，看曲线，把喜欢的那一版代码带走。
 
