@@ -176,6 +176,34 @@ export async function regressions({
       await clean()
     },
   )
+  await check('host transitions cannot leave the visible marker at a previous gap', async () => {
+    await fresh(`<style>[data-bd-placeholder]{transition:top 1s}</style>${rows}`)
+    await page.evaluate(() => {
+      const { sortable, log } = window.dnd
+      sortable(document.querySelector('#a'), {
+        autoScroll: false,
+        onMove(_, drop) {
+          const line = document.querySelector('[data-bd-placeholder]')
+          log.push([
+            drop.index,
+            line.getBoundingClientRect().top,
+            getComputedStyle(line).transitionDuration,
+          ])
+        },
+      })
+    })
+    await down()
+    await page.mouse.move(60, 62)
+    await page.mouse.move(60, 120)
+    await up()
+    assert.deepEqual(await trace(), [
+      [1, 60, '1s'],
+      [3, 140, '1s'],
+      [3, 140, '1s'],
+    ])
+    assert.equal(await order(), 'BCA')
+    await clean()
+  })
   for (const hook of ['count', 'index', 'selected', 'canDrag']) {
     await check(`throwing ${hook} releases the document`, async () => {
       await fresh(rows)

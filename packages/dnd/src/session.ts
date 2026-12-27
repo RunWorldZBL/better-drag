@@ -17,7 +17,7 @@ import { collisionIndex, type DragRect } from './model.ts'
 import { autoScroll, count, gapAtPoint, reveal } from './scroll.ts'
 import { isPreorder } from './tree.ts'
 import type { DragInfo, DropReason } from './types.ts'
-import { createPreview, marker } from './view.ts'
+import { canReuseMarker, createPreview, marker } from './view.ts'
 
 type Input = PointerEvent | KeyboardEvent
 
@@ -406,7 +406,8 @@ export class Session {
       proposal &&
       proposal.zone === this.target &&
       proposal.zone.opts.placeholder === undefined &&
-      this.placeholder?.parentNode === this.doc.body
+      this.placeholder?.parentNode === this.doc.body &&
+      canReuseMarker(this.placeholder)
         ? this.placeholder
         : undefined
     if (!reusable) this.placeholder?.remove()
