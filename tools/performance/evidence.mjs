@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { verify } from '../../tests/comparisons/report.mjs'
 import { checkBaseline, checkPair } from './budgets.mjs'
@@ -90,6 +91,19 @@ export async function verifyScale(report) {
   assert.equal(after.clean, true)
   assert.match(after.revision, /^[a-f0-9]{40}$/)
   assert.notEqual(after.revision, baseline.revision)
+  // In CI we fetch history. A duplicated label across every report still
+  // has to identify an ancestor with the measured runtime and lockfile.
+  execFileSync('git', ['merge-base', '--is-ancestor', after.revision, 'HEAD'])
+  execFileSync('git', [
+    'diff',
+    '--quiet',
+    after.revision,
+    'HEAD',
+    '--',
+    'packages',
+    'publish.json',
+    'pnpm-lock.yaml',
+  ])
   assert.deepEqual(
     report.scenarios.map(({ kind, count }) => ({ kind, count })),
     cases,
