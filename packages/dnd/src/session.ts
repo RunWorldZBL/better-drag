@@ -400,12 +400,21 @@ export class Session {
   }
 
   private show(proposal: Proposal | null) {
-    this.placeholder?.remove()
+    // Only the built-in marker belongs to us across moves. Factories must
+    // receive each proposal after the previous overlay has been detached.
+    const reusable =
+      proposal &&
+      proposal.zone === this.target &&
+      proposal.zone.opts.placeholder === undefined &&
+      this.placeholder?.parentNode === this.doc.body
+        ? this.placeholder
+        : undefined
+    if (!reusable) this.placeholder?.remove()
     this.proposal = proposal
     if (this.released) return
     if (proposal) {
       this.target = proposal.zone
-      if (proposal.zone.kind === 'list') this.placeholder = marker(proposal)
+      if (proposal.zone.kind === 'list') this.placeholder = marker(proposal, reusable)
     } else delete this.target
     if (this.released) {
       this.placeholder?.remove()
