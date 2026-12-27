@@ -21,6 +21,10 @@ import { canReuseMarker, createPreview, marker } from './view.ts'
 
 type Input = PointerEvent | KeyboardEvent
 
+function validGap(index: number, total: number) {
+  return Number.isInteger(index) && index >= 0 && index <= total
+}
+
 export class Session {
   readonly source: Entry
   readonly scope: Scope
@@ -382,10 +386,7 @@ export class Session {
     const total = zone.opts.virtual ? count(zone.opts.virtual) : saved.rows.length
     this.rejected = false
     const depth =
-      Number.isInteger(index) &&
-      index >= 0 &&
-      index <= total &&
-      (!saved.depths || total === saved.rows.length)
+      validGap(index, total) && (!saved.depths || total === saved.rows.length)
         ? depthFor(zone, this.info, saved, index, this.depth)
         : null
     if (depth === null) {
@@ -399,6 +400,16 @@ export class Session {
       return null
     }
     // An accept callback may redirect the drop to a different gap.
+    if (drop.index !== index) {
+      const redirected = validGap(drop.index, total)
+        ? depthFor(zone, this.info, saved, drop.index, drop.depth)
+        : null
+      if (redirected === null) {
+        this.rejected = true
+        return null
+      }
+      drop.depth = redirected
+    }
     const anchor =
       !zone.opts.virtual && saved.rows.length
         ? read?.(saved.rows[drop.index] ? drop.index : saved.rows.length - 1)
