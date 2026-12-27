@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict'
+
+const within = (x, max) => Number.isFinite(x) && x >= 0 && x <= max
+// Independent of the stored 'passed' flags. A partial run may help investigate
+// a problem locally, but it cannot become a release baseline.
+export function checkBaseline(report) {
+  assert.equal(report.mode, 'full')
+  assert.deepEqual(
+    report.compatibility.map((r) => r.engine),
+    ['chromium', 'firefox', 'webkit'],
+  )
+  for (const row of report.compatibility) {
+    assert.equal(row.status, 'passed')
+    assert.equal(row.escapeRestore, true)
+    assert.equal(row.keyboardStepPx, 10)
+    assert.equal(row.emulatedTouchTap, true)
+    assert.equal(row.mouseErrorPx, 0)
+  }
+  const { mouse, frames, bursts, memory, react } = report.chrome
+  assert.deepEqual(
+    report.simulated.map((r) => r.hz),
+    [60, 120],
+  )
+  for (const row of report.simulated) {
+    assert.equal(row.rounds.length, 5)
+    assert.equal(row.movesPerSecond, [...row.rounds].sort((a, b) => a - b)[2])
+    assert.ok(row.rounds.every((n) => Number.isFinite(n) && n > 0))
+  }
+  const diff = (key) => memory.samples.at(-1)[key] - memory.samples[0][key]
+  assert.equal(memory.samples.at(-1).cycles, 15000)
+  assert.equal(memory.samples[0].cycles, 0)
+  assert.equal(memory.heapDeltaBytes, diff('heapBytes'))
+  assert.equal(memory.listenerDelta, diff('listeners'))
+  assert.equal(memory.nodeDelta, diff('nodes'))
+  const observations = [...mouse, react]
+  assert.deepEqual(
+    observations.map((m) => m.scenario),
+    ['blank', 'native', 'drag', 'many', 'react'],
+  )
+  assert.deepEqual(
+    observations.map((m) => m.count),
+    [1, 1, 1, 1000, 1],
+  )
+  for (const m of observations) {
+    assert.equal(m.steps, 120)
+    assert.equal(m.trustedSamples, 120)
+  }
+  const controls = ['blank', 'native', 'drag']
+  assert.deepEqual(
+    frames.map((f) => f.scenario),
+    controls,
+  )
+  assert.deepEqual(
+    bursts.map((b) => b.scenario),
+    controls,
+  )
+  const budgets = {
+    coreThroughput: report.simulated.every((r) => r.movesPerSecond >= 12000),
+    position:
+      report.simulated.every((r) => r.maxErrorPx >= 0 && r.maxErrorPx < 1e-6) &&
+      observations.every((r) => r.errorPx >= 0 && r.errorPx < 0.01),
+    mouseWork: observations.every((r) => within(r.captureToBubbleMs.p95, 1)),
+    burstWork: bursts.every((r) => r.samples === 10000 && within(r.meanMs, 0.5)),
+    framePacing:
+      frames[2].intervals === 120 && within(frames[2].lateIntervals / frames[2].intervals, 0.02),
+    heapGrowth: memory.heapDeltaBytes <= 1024 * 1024,
+    listeners: memory.listenerDelta <= 0,
+    nodes: memory.nodeDelta <= 0,
+    react: react.additionalRenders === 0 && react.updates === 120,
+  }
+  assert.deepEqual(report.budgets, budgets)
+  for (const [name, result] of Object.entries(budgets))
+    assert.ok(result, `Failed baseline budget: ${name}`)
+}
+
+// Twelve live events per path on a shared runner. Fail sustained slowdowns,
+// not the slowest single event. The stored 384-move comparison is stricter.
+export function checkLive(scenarios) {
+  for (const [kind, count, limit] of [
+    ['drag', 10000, 1],
+    ['pan', 1000, 1],
+    ['pan', 10000, 1.5],
+    ['list', 1000, 3],
+  ]) {
+    const row = scenarios.find((r) => r.kind === kind && r.count === count)
+    assert.ok(
+      row && within(row.after.p50, limit),
+      `${kind} × ${count} sustained median over ${limit} ms or missing`,
+    )
+  }
+}
+
+// Keep the 1 ms interaction ceiling for ordinary paths. The explicitly
+// unwindowed 10k-row stress case is checked against its own paired baseline.
+export function checkPair({ kind, count, before, after }) {
+  const id = `${kind} × ${count}`
+  if (kind !== 'list' || count < 10000) assert.ok(within(after.p95, 1), `${id} P95 > 1 ms`)
+  assert.ok(within(after.p95, before.p95 * 1.1 + 0.2), `${id} paired P95 regressed`)
+  if (kind === 'pan' && count >= 1000)
+    assert.ok(after.p95 <= before.p95 * 0.75, `${id} P95 did not fall by 25%`)
+}
