@@ -28,6 +28,8 @@ const captured = new WeakSet<PointerEvent>()
 // Each press and interruptible session gets its own token, even when the
 // pointer ID and the binding are the same. An old token is never revived.
 interface Scope {
+  order: number
+  notify: (e: Event) => void
   ending: Event[]
   stop: (reason?: string, destroy?: boolean) => void
   has: (id: number) => boolean
@@ -48,7 +50,8 @@ function mark(scope: Scope, event: Event) {
   scope.ending = scope.ending.filter((e) => e.eventPhase)
   scope.ending.push(event)
 }
-const interruptTypes = ['blur', 'pagehide', 'keydown', 'visibilitychange']
+const interruptTypes = ['blur', 'pagehide', 'keydown']
+const visibility = 'visibilitychange'
 // WindowProxy identity survives iframe navigation, but its listeners do not.
 const routesByDocument = new WeakMap<Document, ReturnType<typeof createRoutes>>()
 
@@ -84,18 +87,22 @@ function createRoutes(doc: Document, view: Window & typeof globalThis) {
   // Record the previous generation before any cancellation callbacks run.
   const active = new Set<Scope>()
   function prepare(event: Event) {
-    if (
-      (event.type === 'keydown' && (event as KeyboardEvent).key !== 'Escape') ||
-      (event.type === 'visibilitychange' && !doc.hidden) ||
-      (event.type === 'blur' && event.target !== view && !event.bubbles)
-    )
-      return
+    if (event.type === 'keydown' && (event as KeyboardEvent).key !== 'Escape') return
     for (const scope of active) mark(scope, event)
   }
-  for (const type of interruptTypes) {
-    const target = type === 'visibilitychange' ? doc : view
-    target.addEventListener(type, prepare, { signal: shared.signal })
-  }
+  for (const type of interruptTypes) view.addEventListener(type, prepare, { signal: shared.signal })
+  // The document is an event target. Only entries active in its capture
+  // phase may receive the notification, in binding order at the target.
+  doc.addEventListener(
+    visibility,
+    (e) => {
+      if (!doc.hidden) return
+      prepare(e)
+      for (const entry of [...active].sort((a, b) => a.order - b.order))
+        doc.addEventListener(visibility, entry.notify)
+    },
+    { capture: true, signal: shared.signal },
+  )
   // The browser dispatches a separate callback per occupied position, with
   // its own microtask checkpoint, exception and propagation rules.
   function grow(size: number) {
@@ -119,11 +126,10 @@ function createRoutes(doc: Document, view: Window & typeof globalThis) {
         view.addEventListener(type, dispatch, { capture: true, signal })
     }
   }
-  function trim(size: number) {
-    if (size === 0) shared.abort()
+  function trim() {
     extra?.abort()
     extra = undefined
-    capacity = Math.min(size, capacity)
+    capacity = Math.min(eagerListeners, capacity)
   }
   return {
     count: 0,
@@ -151,10 +157,11 @@ function createRoutes(doc: Document, view: Window & typeof globalThis) {
       const group = routes.get(id)
       if (group?.get(contact.order) === contact) group.delete(contact.order)
       if (!group?.size) routes.delete(id)
-      if (--presses === 0) trim(eagerListeners)
+      if (--presses === 0) trim()
     },
     dispose() {
-      trim(0)
+      shared.abort()
+      extra?.abort()
       routesByDocument.delete(doc)
     },
   }
@@ -165,8 +172,7 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
   const doc = element.ownerDocument
   if (!doc.defaultView) throw new Error('Expected a document with a window')
   const view = doc.defaultView
-  const abort = new view.AbortController()
-  const { signal } = abort
+  let dead = false
   const sessions = new Set<Scope>()
   let current = createScope()
   const routes = routesByDocument.get(doc) ?? createRoutes(doc, view)
@@ -179,6 +185,7 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
     return scope.ending.some(
       (e) =>
         e.eventPhase &&
+        (e.type !== visibility || !e.cancelBubble) &&
         ((!duplicate && e.type !== 'pointerup') || !('pointerId' in e) || e.pointerId === id),
     )
   }
@@ -187,75 +194,59 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
     return current
   }
   function stop(reason?: string, destroy = false, event?: Event) {
-    let failed = false
-    let cause: unknown
+    let failure: { error: unknown } | undefined
+    if (!sessions.size) return
     for (const scope of [...sessions]) {
       if (event && !scope.ending.includes(event)) continue
       try {
         scope.stop(reason, destroy)
       } catch (error) {
-        if (!failed) cause = error
-        failed = true
+        failure ??= { error }
       }
     }
-    if (failed) throw cause
+    if (failure) throw failure.error
   }
   function cancel(reason?: string) {
     stop(reason)
   }
   function destroy() {
-    if (signal.aborted) return
-    abort.abort()
+    if (dead) return
+    dead = true
+    element.removeEventListener('pointerdown', down)
+    element.removeEventListener('lostpointercapture', recordCaptureLoss, true)
+    element.removeEventListener('wheel', wheel)
+    for (const type of interruptTypes) doc.defaultView?.removeEventListener(type, onInterrupt)
     if (--routes.count === 0) routes.dispose()
     stop(undefined, true)
   }
   function onInterrupt(e: Event) {
-    if (sessions.size)
-      stop(
-        e.type === 'keydown' ? 'escape' : e.type === 'visibilitychange' ? 'hidden' : e.type,
-        false,
-        e,
-      )
+    stop(e.type === 'keydown' ? 'escape' : e.type === visibility ? 'hidden' : e.type, false, e)
   }
-  for (const type of interruptTypes) {
-    const target = type === 'visibilitychange' ? doc : view
-    target.addEventListener(type, onInterrupt, { signal })
+  for (const type of interruptTypes) view.addEventListener(type, onInterrupt)
+  function recordCaptureLoss(e: Event) {
+    if (e.target === element)
+      for (const scope of sessions) if (scope.has((e as PointerEvent).pointerId)) mark(scope, e)
   }
-  element.addEventListener(
-    'lostpointercapture',
-    (e) => {
-      if (e.target === element)
-        for (const scope of sessions) if (scope.has((e as PointerEvent).pointerId)) mark(scope, e)
-    },
-    { capture: true, signal },
-  )
-  element.addEventListener(
-    'pointerdown',
-    (raw) => {
-      const e = raw as PointerEvent
-      const id = e.pointerId
-      for (const scope of sessions) {
-        if (!scope.has(id) || closing(scope, id, true)) continue
-        if (routes.has(id, order)) return
-        // A host stopped the previous end before this displaced press got
-        // its turn. Retire only that press before accepting the ID again.
-        scope.lost(id, 'cancelled')
-      }
-      if (!(options.accept?.(e) ?? e.button === 0) || signal.aborted) return
-      input(id).pointer(e, 'down')
-    },
-    { signal },
-  )
-  if (options.recognizers?.some((r) => (typeof r === 'string' ? r : r.name) === 'wheel')) {
-    element.addEventListener(
-      'wheel',
-      (raw) => {
-        const e = raw as WheelEvent
-        input().wheel(e)
-      },
-      { signal, passive: !options.preventWheel },
-    )
+  function down(raw: Event) {
+    const e = raw as PointerEvent
+    const id = e.pointerId
+    for (const scope of sessions) {
+      if (!scope.has(id) || closing(scope, id, true)) continue
+      if (routes.has(id, order)) return
+      // A host stopped the previous end before this displaced press got
+      // its turn. Retire only that press before accepting the ID again.
+      scope.lost(id, 'cancelled')
+    }
+    if (!(options.accept?.(e) ?? e.button === 0) || dead) return
+    input(id).pointer(e, 'down')
   }
+  function wheel(raw: Event) {
+    input().wheel(raw as WheelEvent)
+  }
+  element.addEventListener('lostpointercapture', recordCaptureLoss, true)
+  element.addEventListener('pointerdown', down)
+  if (options.recognizers?.some((r) => (typeof r === 'string' ? r : r.name) === 'wheel'))
+    element.addEventListener('wheel', wheel, { passive: !options.preventWheel })
   return { cancel, destroy }
 
   function createScope() {
@@ -284,13 +275,13 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
       else pointer(e, e.type === 'pointerup' ? 'up' : 'move')
     }
     function watch() {
-      if (!signal.aborted && !sessions.has(scope)) {
+      if (!dead && !sessions.has(scope)) {
         sessions.add(scope)
         routes.active.add(scope)
       }
     }
     function unwatch() {
-      sessions.delete(scope)
+      if (sessions.delete(scope) && !sessions.size) doc.removeEventListener(visibility, onInterrupt)
       scope.ending.length = 0
       routes.active.delete(scope)
     }
@@ -329,7 +320,7 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
         view.clearTimeout(timer)
         timer = undefined
         const time = model.nextDeadline()
-        if (!signal.aborted && time !== undefined)
+        if (!dead && time !== undefined)
           timer = view.setTimeout(
             () => run(() => model.advance(clock())),
             Math.max(0, time - clock()),
@@ -361,7 +352,7 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
         if (!contacts.size) {
           const rect = element.getBoundingClientRect()
           // A host measurement can also reenter the binding.
-          if (signal.aborted || contacts.has(id)) return
+          if (dead || contacts.has(id)) return
           if (!contacts.size) box = rect
         }
         watch()
@@ -411,6 +402,10 @@ export function gestures(element: Element, options: WebGestureOptions = {}): Ges
     }
     const scope = {
       ending: [] as Event[],
+      get order() {
+        return order
+      },
+      notify: onInterrupt,
       stop: cancel,
       lost,
       pointer,

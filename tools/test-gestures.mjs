@@ -15,6 +15,7 @@ import {
   verifyRetainedEvents,
   verifyStoppedRelease,
   verifyUnrelatedContact,
+  verifyVisibility,
   verifyWindowSnapshot,
 } from '../tests/gesture-browser/reentry.mjs'
 
@@ -472,6 +473,7 @@ try {
   await verifyInterruptOrder(page)
   await verifyOverlap(page)
   await verifyWindowSnapshot(page)
+  await verifyVisibility(page)
   await verifyNestedInterrupts(page)
   await verifyNativeRelease(page)
   await verifyForwardedCapture(page)
