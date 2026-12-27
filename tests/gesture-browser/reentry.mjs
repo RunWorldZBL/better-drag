@@ -51,3 +51,46 @@ export async function verifyReentry(page) {
     }
   }
 }
+
+export async function verifyInterrupts(page) {
+  for (const reason of ['escape', 'blur', 'pagehide', 'hidden']) {
+    const result = await page.evaluate((reason) => {
+      const { gestures, send } = window
+      const trace = []
+      const a = document.createElement('main')
+      const b = document.createElement('section')
+      const first = gestures(a, {
+        recognizers: ['multi'],
+        onGesture(e) {
+          if (e.phase === 'cancel') {
+            trace.push(e.reason)
+            second.cancel('replace')
+            send(b, 'down', 100)
+          }
+        },
+      })
+      const second = gestures(b, {
+        recognizers: ['multi'],
+        onGesture(e) {
+          trace.push(e.reason ?? e.phase)
+        },
+      })
+      send(a, 'down', 0)
+      send(b, 'down', 10)
+      if (reason === 'escape') window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      else if (reason === 'hidden') {
+        Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+        try {
+          document.dispatchEvent(new Event('visibilitychange'))
+        } finally {
+          delete document.hidden
+        }
+      } else window.dispatchEvent(new Event(reason))
+      send(document.body, 'up', 130)
+      first.destroy()
+      second.destroy()
+      return trace
+    }, reason)
+    assert.deepEqual(result, ['start', reason, 'replace', 'start', 'end'], reason)
+  }
+}
