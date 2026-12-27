@@ -13,5 +13,6 @@
 
 - 从[规模测试](performance-scale.md)指定的已验证检出构建对照，配对执行四轮，保留 `reports/scale.json`。按[复杂负载说明](../tests/comparisons/README.md)隔离安装测试依赖。正式报告用带 Git 历史的同一份检出，执行 `./tools/dev exec node tests/comparisons/run.mjs --baseline ../bd-baseline --output reports/comparison.json`。从压缩包解出的目录无法记录基线提交号，只用于试跑方法。每次更改对照版本时都要核实基线提交、源码摘要和许可。
 - 在同一块屏幕上按[显示测试](performance-display.md)完成三个模式的独立试验。把三个 JSON 对象按 60、120、144 Hz 的顺序保存为 `reports/display.json` 数组。保留全部原始间隔和输入读数。确保整个过程的电源、浏览器版本、分辨率与负载可比较，结束后恢复原模式。
-- 三个文件使用相同的两份源代码。测量提交固定运行时，报告与说明可随后提交。核对代码摘要，避免为更新文案重复测量未改变的程序。测试还会检查版本、工作负载、锁文件、环境、实际事件数、松手和每步结果。另按[连续驻留](../tests/performance/soak.md)核验长测。
+- 单独测量松手时保留完整原始事件统计。对照和候选必须分别指向 `reports/scale.json` 内指定的版本与提交，使用 `git worktree add --detach ../bd-current 12e05682ac2450d8e26a466b1be5f9b45cdb3558` 准备候选。执行 `./tools/dev exec node tools/performance/release-run.mjs ../bd-baseline ../bd-current releases-local.json`，保留每个规模每版 80 次同步松手的样本。脚本拒绝覆盖现有文件。此项独立披露高绑定数量下的成本，不能用移动的通过结果替代。
+- 四个文件使用相同的两份源代码。测量提交固定运行时，报告与说明可随后提交。核对代码摘要，避免为更新文案重复测量未改变的程序。测试还会检查版本、工作负载、锁文件、环境、实际事件数、松手和每步结果。另按[连续驻留](../tests/performance/soak.md)核验长测。
 - 在库仓执行 `./tools/dev exec node tools/performance/evidence.mjs ../bd-baseline`，再运行 `./tools/dev check:all`。如果检查失败，先查错误的工作负载、输入轨迹、行为与同轮空白对照。保留失败和原始分布，明确原因后重新测试，避免混用不同轮次的百分位。
