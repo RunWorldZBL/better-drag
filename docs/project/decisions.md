@@ -127,3 +127,7 @@
 ### 2026-12-27 · Q8 开源与 Q41 正式发版
 
 [Q8](https://github.com/RunWorldZBL/better-drag/issues/16) 的授权已明确。保留历史，直接开放 Better Drag 库和官网两个原始仓库，项目代码采用 MIT，第三方物料按各自许可使用。读者可匿名克隆、查看实现和获取固定版本的开发包。此决定取代之前等待 Q41 再公开源码的安排。Q41 继续约束首次稳定发布，仍需按原清单完成设备、辅助技术和语言验收，并在发布 npm 前单独确认。见[库仓](https://github.com/RunWorldZBL/better-drag/issues/70)和[官网仓](https://github.com/RunWorldZBL/better-drag-docs/issues/64)。
+
+### 2026-12-28 · Q41 首发验收
+
+维护者确认了拖动手感与交接、输入与中断、官网及无障碍、十语文档和整体交付范围，另行授权首次 npm 正式发布。未覆盖的真实设备、实际读屏和逐句母语审核按维护者接受的边界记录。沿用已验证的 dev.4 实现，首个稳定版本为 1.0.0。库、官网与原始开发版证据分别保留可追溯的版本身份。见[验收工单](https://github.com/RunWorldZBL/better-drag/issues/45)。
