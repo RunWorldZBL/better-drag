@@ -7,6 +7,7 @@ import {
   verifyImmediateRelease,
   verifyInterruptOrder,
   verifyInterrupts,
+  verifyNativeRelease,
   verifyNestedInterrupts,
   verifyOverlap,
   verifyReentry,
@@ -470,6 +471,7 @@ try {
   await verifyOverlap(page)
   await verifyWindowSnapshot(page)
   await verifyNestedInterrupts(page)
+  await verifyNativeRelease(page)
   await verifyRetainedEvents(page, cdp)
   assert.deepEqual(errors, [])
   console.log('Gesture browser checks passed', browser.version())

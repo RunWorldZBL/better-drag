@@ -489,3 +489,63 @@ export async function verifyUnrelatedContact(page) {
     )
   }
 }
+
+export async function verifyNativeRelease(page) {
+  // The browser automatically reports loss of the old hardware capture after
+  // pointerup. That notification must not cancel a script's replacement press.
+  await page.evaluate(() => {
+    const { gestures } = window
+    const outer = document.createElement('div')
+    const inner = document.createElement('section')
+    outer.style.cssText = 'position:fixed;inset:0;z-index:1000'
+    inner.style.height = '100%'
+    outer.append(inner)
+    document.body.append(outer)
+    const calls = []
+    let id
+    const send = (type, x) =>
+      inner.dispatchEvent(
+        new PointerEvent(`pointer${type}`, {
+          bubbles: true,
+          pointerId: id,
+          pointerType: 'mouse',
+          clientX: x,
+        }),
+      )
+    const first = gestures(outer, {
+      accept: (e) => e.isTrusted,
+      recognizers: ['multi'],
+      onGesture(e) {
+        if (e.phase === 'end') {
+          id = e.id
+          send('down', 100)
+        }
+      },
+    })
+    const second = gestures(inner, {
+      recognizers: ['multi'],
+      onGesture: (e) => calls.push([e.reason ?? e.phase, e.center.x]),
+    })
+    window.finishCapture = () => {
+      send('move', 120)
+      send('up', 130)
+      first.destroy()
+      second.destroy()
+      outer.remove()
+      return calls
+    }
+  })
+  await page.mouse.move(10, 10)
+  await page.mouse.down()
+  await page.mouse.move(20, 20)
+  await page.mouse.up()
+  const entries = await page.evaluate(() => window.finishCapture())
+  assert.deepEqual(entries, [
+    ['start', 10],
+    ['update', 20],
+    ['start', 100],
+    ['end', 20],
+    ['update', 120],
+    ['end', 130],
+  ])
+}
