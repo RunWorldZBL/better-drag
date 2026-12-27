@@ -11,7 +11,7 @@ Move any element with a pointer or keyboard. Add constraints, momentum, multi-to
 This is a **private development preview**. Download the package from the matching documentation version or build it from this checkout. In a consuming app, install the archive from its local path.
 
 ```sh
-npm install ./better-drag-1.0.0-dev.2.tgz
+npm install ./better-drag-1.0.0-dev.3.tgz
 ```
 
 ```ts
