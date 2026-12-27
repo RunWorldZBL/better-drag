@@ -11,14 +11,19 @@ import {
   valid,
 } from './drop.ts'
 import { type Entry, rows, type Scope } from './entry.ts'
+import { findGap } from './gap.ts'
 import { keyboardGap, keyboardTarget } from './keyboard.ts'
-import { collisionIndex, type DragRect, insertionIndex } from './model.ts'
+import { collisionIndex, type DragRect } from './model.ts'
 import { autoScroll, count, gapAtPoint, reveal } from './scroll.ts'
 import { isPreorder } from './tree.ts'
 import type { DragInfo, DropReason } from './types.ts'
-import { createPreview, marker } from './view.ts'
+import { canReuseMarker, createPreview, marker } from './view.ts'
 
 type Input = PointerEvent | KeyboardEvent
+
+function validGap(index: number, total: number) {
+  return Number.isInteger(index) && index >= 0 && index <= total
+}
 
 export class Session {
   readonly source: Entry
@@ -226,7 +231,7 @@ export class Session {
           this.cancel('stale')
           return
         }
-        this.proposal = zone && saved ? this.propose(zone, saved, [], this.gap) : null
+        this.proposal = zone && saved ? this.propose(zone, saved, this.gap) : null
         void this.release()
         return
       }
@@ -244,7 +249,6 @@ export class Session {
       }
       const children = rows(zone)
       const list = zone.opts.virtual
-      const rects = children.map((row) => row.getBoundingClientRect())
       if (zone !== this.keyboardZone) {
         this.gap = zone === source ? (info.indices[0] ?? 0) : 0
         this.depth = zone === source ? level(info.items[0] ?? info.item) : 0
@@ -255,7 +259,7 @@ export class Session {
           zone,
           info,
           list ? count(list) : children.length,
-          rects,
+          children,
           key,
           this.gap,
         )
@@ -266,14 +270,9 @@ export class Session {
       else item.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
       const box = item.getBoundingClientRect()
       info.point = { x: box.left, y: box.top }
-      this.show(
-        this.propose(
-          zone,
-          this.keyboardRows,
-          children.map((row) => row.getBoundingClientRect()),
-          this.gap,
-        ),
-      )
+      const read = (i: number) =>
+        children[i] === item ? box : children[i]?.getBoundingClientRect()
+      this.show(this.propose(zone, this.keyboardRows, this.gap, read))
     } catch (error) {
       this.cancel('error', error)
     }
@@ -365,23 +364,29 @@ export class Session {
     const zone = sorted[collisionIndex(this.info.point, box, rects, this.source.opts.collision)]
     if (!zone) return null
     const children = rows(zone)
-    const rectsItems = children.map((el) => el.getBoundingClientRect())
+    // Custom insert receives the complete snapshot. Default layouts measure only
+    // through the matching gap, sharing reads with the grid pass and marker.
+    const rectsItems = zone.opts.insert ? children.map((el) => el.getBoundingClientRect()) : []
+    const read = (i: number) =>
+      (rectsItems[i] ??= (children[i] as HTMLElement).getBoundingClientRect())
     const index =
       zone.opts.insert?.(this.info.point, rectsItems) ??
       (zone.opts.virtual
         ? gapAtPoint(zone, this.info.point, zone.opts.virtual)
-        : insertionIndex(this.info.point, rectsItems, zone.opts.layout))
-    return this.propose(zone, structure(zone, children), rectsItems, index)
+        : findGap(this.info.point, children.length, read, zone.opts.layout))
+    return this.propose(zone, structure(zone, children), index, read)
   }
 
-  private propose(zone: Entry, saved: Structure, rectsItems: DOMRect[], index: number) {
+  private propose(
+    zone: Entry,
+    saved: Structure,
+    index: number,
+    read?: (index: number) => DOMRect | undefined,
+  ) {
     const total = zone.opts.virtual ? count(zone.opts.virtual) : saved.rows.length
     this.rejected = false
     const depth =
-      Number.isInteger(index) &&
-      index >= 0 &&
-      index <= total &&
-      (!saved.depths || total === saved.rows.length)
+      validGap(index, total) && (!saved.depths || total === saved.rows.length)
         ? depthFor(zone, this.info, saved, index, this.depth)
         : null
     if (depth === null) {
@@ -394,17 +399,41 @@ export class Session {
       this.rejected = true
       return null
     }
-    return { zone, structure: saved, rects: rectsItems, drop }
+    // An accept callback may redirect the drop to a different gap.
+    if (drop.index !== index) {
+      const redirected = validGap(drop.index, total)
+        ? depthFor(zone, this.info, saved, drop.index, drop.depth)
+        : null
+      if (redirected === null) {
+        this.rejected = true
+        return null
+      }
+      drop.depth = redirected
+    }
+    const anchor =
+      !zone.opts.virtual && saved.rows.length
+        ? read?.(saved.rows[drop.index] ? drop.index : saved.rows.length - 1)
+        : undefined
+    return { zone, structure: saved, anchor, drop }
   }
 
   private show(proposal: Proposal | null) {
-    this.placeholder?.remove()
+    // Only the built-in marker belongs to us across moves. Factories must
+    // receive each proposal after the previous overlay has been detached.
+    const reusable =
+      proposal &&
+      proposal.zone === this.target &&
+      proposal.zone.opts.placeholder === undefined &&
+      this.placeholder?.parentNode === this.doc.body &&
+      canReuseMarker(this.placeholder)
+        ? this.placeholder
+        : undefined
+    if (!reusable) this.placeholder?.remove()
     this.proposal = proposal
     if (this.released) return
     if (proposal) {
       this.target = proposal.zone
-      if (proposal.zone.kind === 'list')
-        this.placeholder = marker(proposal.drop, proposal.zone.opts, proposal.rects)
+      if (proposal.zone.kind === 'list') this.placeholder = marker(proposal, reusable)
     } else delete this.target
     if (this.released) {
       this.placeholder?.remove()

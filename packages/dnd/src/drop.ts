@@ -5,7 +5,12 @@ import type { DragInfo, DropInfo } from './types.ts'
 import { duplicate } from './view.ts'
 
 export type Structure = { rows: HTMLElement[]; depths: number[] | undefined }
-export type Proposal = { zone: Entry; drop: DropInfo; structure: Structure; rects: DOMRect[] }
+export type Proposal = {
+  zone: Entry
+  drop: DropInfo
+  structure: Structure
+  anchor: DOMRect | undefined
+}
 
 // A preorder tree can change parents without moving a single DOM node.
 export function structure(entry: Entry, children = rows(entry)): Structure {

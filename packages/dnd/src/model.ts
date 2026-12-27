@@ -1,3 +1,4 @@
+import { findGap } from './gap.ts'
 import { isPreorder } from './tree.ts'
 
 function checkIndex(index: number, max: number) {
@@ -61,31 +62,7 @@ export function insertionIndex(
   rects: readonly DragRect[],
   layout: SortLayout = 'vertical',
 ): number {
-  if (layout === 'grid') {
-    let row = 0
-    let bottom = -Infinity
-    let end = rects.length
-    for (const [i, rect] of rects.entries()) {
-      if (rect.top >= bottom && i > 0) {
-        if (point.y < (rect.top + bottom) / 2) {
-          end = i
-          break
-        }
-        row = i
-      }
-      bottom = Math.max(bottom, rect.top + rect.height)
-    }
-    if (end === rects.length && point.y >= bottom) return end
-    for (let i = row; i < end; i++) {
-      const rect = rects[i]
-      if (rect && point.x < rect.left + rect.width / 2) return i
-    }
-    return end
-  }
-  const i = rects.findIndex((r) =>
-    layout === 'horizontal' ? point.x < r.left + r.width / 2 : point.y < r.top + r.height / 2,
-  )
-  return i < 0 ? rects.length : i
+  return findGap(point, rects.length, (i) => rects[i] as DragRect, layout)
 }
 
 /** Preorder indices of a root and its descendants. The first depth is zero. */
