@@ -76,3 +76,45 @@ test('real mouse release cannot mask an injected pointerup or an end for another
     }}`
   await assert.rejects(measure(browser, script + wrongId, 1), /contact/)
 })
+
+test('release gates require paired gains and dev.2 ceilings even with consistent raw times', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { verifyReleases, releaseFiles } = await import('../../tools/performance/release-run.mjs')
+  const { fingerprint } = await import('../../tools/performance/runtime.mjs')
+  const report = JSON.parse(readFileSync('reports/release-cost.json', 'utf8'))
+  report.workloadSha256 = await fingerprint(releaseFiles)
+  const sources = structuredClone(report.sources)
+  // Test-only uniform timings make all three nearest ranks unambiguous.
+  function set(row, before, after) {
+    for (const [side, ms] of [
+      [row.before, before],
+      [row.after, after],
+    ]) {
+      for (const stroke of side.rounds.flat()) stroke.ms = ms
+      Object.assign(side, { p50: ms, p95: ms, p99: ms })
+    }
+  }
+  const [one, hundred, thousand, tenThousand] = report.results
+  set(one, 0.1, 0.3)
+  set(hundred, 0.2, 0.4)
+  set(thousand, 1.4, 1)
+  set(tenThousand, 11.5, 4.6)
+  await verifyReleases(report, sources)
+  for (const [row, before, after] of [
+    [one, 0.1, 0.4],
+    [hundred, 0.2, 0.5],
+    [thousand, 0.9, 0.8],
+    [thousand, 2, 1.1],
+    [tenThousand, 4.6, 4.6],
+    [tenThousand, 20, 4.7],
+    [tenThousand, 10, 0],
+  ]) {
+    const copy = structuredClone(report)
+    set(
+      copy.results.find((r) => r.count === row.count),
+      before,
+      after,
+    )
+    await assert.rejects(verifyReleases(copy, sources), /release P95/)
+  }
+})
