@@ -123,3 +123,7 @@
 ### 2026-12-27 · 补充 Q21、Q24–Q26、Q34 的重入规则
 
 用户确认采用“旧事件不结束新手势”。原先按顺序逐个检查每份绑定的当前输入，在前一个结束回调启动新手势时，旧松手可能带着旧坐标结束它。现在每次派发面向该事件已观察到的接收者，在绑定内区分各轮输入。新按下即使复用编号也只由它自己的松手或中断结束。无新手势时保持原有手感。见 [#66](https://github.com/RunWorldZBL/better-drag/issues/66) 和[顺序与中断说明](../gestures.md#web-移动事件顺序)。
+
+### 2026-12-27 · Q8 开源与 Q41 正式发版
+
+[Q8](https://github.com/RunWorldZBL/better-drag/issues/16) 的授权已明确。保留历史，直接开放 Better Drag 库和官网两个原始仓库，项目代码采用 MIT，第三方物料按各自许可使用。读者可匿名克隆、查看实现和获取固定版本的开发包。此决定取代之前等待 Q41 再公开源码的安排。Q41 继续约束首次稳定发布，仍需按原清单完成设备、辅助技术和语言验收，并在发布 npm 前单独确认。见[库仓](https://github.com/RunWorldZBL/better-drag/issues/70)和[官网仓](https://github.com/RunWorldZBL/better-drag-docs/issues/64)。
