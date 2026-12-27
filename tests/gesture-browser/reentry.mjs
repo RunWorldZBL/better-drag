@@ -125,3 +125,276 @@ export async function verifyCaptureLoss(page) {
   })
   assert.deepEqual(trace, ['lostcapture', 'start', 'end'])
 }
+
+export async function verifyOverlap(page) {
+  for (const mode of ['independent', 'shared', 'capture', 'double']) {
+    const actual = await page.evaluate(async (mode) => {
+      const { gestures, send } = window
+      const a = document.createElement('div')
+      const b = mode === 'capture' ? a : document.createElement('div')
+      const calls = []
+      const first = gestures(a, {
+        accept: (e) => e.pointerId === 1,
+        recognizers: ['multi'],
+        onGesture(e) {
+          if (e.phase === 'cancel') send(b, 'down', 100, 3)
+        },
+      })
+      const rules =
+        mode === 'double'
+          ? { mode: 'exclusive', recognizers: [{ name: 'doubleTap', interval: 60 }, 'tap'] }
+          : { recognizers: [mode === 'independent' ? 'multi' : 'pan'] }
+      const second = gestures(b, {
+        ...rules,
+        onGesture(e) {
+          calls.push([e.id, e.reason ?? e.phase, e.name])
+        },
+      })
+      send(a, 'down', 10, 1)
+      if (mode === 'shared' || mode === 'capture') {
+        if (mode === 'shared') send(b, 'down', 0, 1)
+        send(document.body, 'move', 40, 1)
+        if (mode === 'capture')
+          a.dispatchEvent(new PointerEvent('lostpointercapture', { pointerId: 1, bubbles: true }))
+        else send(document.body, 'cancel', 40, 1)
+      } else {
+        send(b, 'down', 100, 2)
+        if (mode === 'double') send(document.body, 'up', 100, 2)
+        window.dispatchEvent(new Event('blur'))
+      }
+      if (mode !== 'double') send(document.body, 'move', 130, 3)
+      send(document.body, 'up', mode === 'double' ? 100 : 150, 3)
+      if (mode === 'double') await new Promise((r) => setTimeout(r, 115))
+      first.destroy()
+      second.destroy()
+      return calls
+    }, mode)
+    if (mode === 'double') assert.deepEqual(actual, [[3, 'end', 'tap']])
+    else if (mode === 'independent')
+      assert.deepEqual(actual, [
+        [2, 'start', 'multi'],
+        [3, 'start', 'multi'],
+        [2, 'blur', 'multi'],
+        [3, 'update', 'multi'],
+        [3, 'end', 'multi'],
+      ])
+    else
+      assert.deepEqual(actual, [
+        [1, 'start', 'pan'],
+        [1, mode === 'capture' ? 'lostcapture' : 'pointercancel', 'pan'],
+        [3, 'start', 'pan'],
+        [3, 'end', 'pan'],
+      ])
+  }
+}
+
+export async function verifyWindowSnapshot(page) {
+  // An earlier window listener starts eight already-bound gestures before the
+  // library first sees blur. All eight must receive that same interruption.
+  const trace = await page.evaluate(() => {
+    const { send, gestures } = window
+    const b = document.createElement('div')
+    const calls = []
+    window.addEventListener('blur', () => send(b, 'down', 30), { once: true })
+    const bindings = Array.from({ length: 8 }, (_, i) =>
+      gestures(b, {
+        recognizers: ['multi'],
+        onGesture(e) {
+          if (e.phase !== 'start') calls.push([i, e.reason ?? e.phase])
+        },
+      }),
+    )
+    window.dispatchEvent(new Event('blur'))
+    send(document.body, 'up', 40)
+    for (const b of bindings) b.destroy()
+    return calls
+  })
+  assert.deepEqual(
+    trace,
+    Array.from({ length: 8 }, (_, i) => [i, 'blur']),
+  )
+}
+
+export async function verifyInterruptOrder(page) {
+  // Real Escape checkpoints microtasks between the parent's and child's listeners.
+  await page.evaluate(() => {
+    const { gestures } = window
+    const a = document.createElement('div')
+    const b = document.createElement('div')
+    a.style.cssText = 'position:fixed;inset:0;z-index:1000'
+    b.style.height = '100%'
+    document.body.append(a)
+    a.append(b)
+    const trace = []
+    const first = gestures(a, {
+      recognizers: ['multi'],
+      onGesture: (e) => {
+        if (e.phase !== 'cancel') return
+        trace.push(`parent ${e.reason}`)
+        queueMicrotask(() => second.destroy())
+      },
+    })
+    const second = gestures(b, {
+      recognizers: ['multi'],
+      onGesture: (e) => {
+        if (e.phase !== 'start') trace.push(`child ${e.reason ?? e.phase}`)
+      },
+    })
+    window.finishInterrupt = () => {
+      first.destroy()
+      second.destroy()
+      a.remove()
+      return trace
+    }
+  })
+  await page.mouse.move(50, 50)
+  await page.mouse.down()
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  assert.deepEqual(await page.evaluate(() => window.finishInterrupt()), [
+    'parent escape',
+    'child destroyed',
+  ])
+}
+
+// Both elements have an old press. B is pressed again by A's end callback
+// before the browser reaches B's old pointerup listener.
+export async function verifyIdReuse(page) {
+  const trace = await page.evaluate(() => {
+    const { gestures, send } = window
+    const calls = []
+    const a = document.createElement('div')
+    const b = document.createElement('div')
+    const one = gestures(a, {
+      recognizers: ['multi'],
+      onGesture(e) {
+        if (e.phase === 'end') send(b, 'down', 100)
+      },
+    })
+    const two = gestures(b, {
+      recognizers: ['multi'],
+      onGesture: (e) => calls.push([e.phase, e.center.x]),
+    })
+    send(a, 'down', 10)
+    send(b, 'down', 15)
+    send(b, 'down', 16)
+    send(document.body, 'up', 20)
+    send(document.body, 'move', 120)
+    send(document.body, 'up', 130)
+    one.destroy()
+    two.destroy()
+    return calls
+  })
+  assert.deepEqual(trace, [
+    ['start', 15],
+    ['start', 100],
+    ['end', 20],
+    ['update', 120],
+    ['end', 130],
+  ])
+}
+
+// A second event can itself be stopped or affect just one independent stream.
+// Neither case may shield the other streams from a still-pending outer blur.
+export async function verifyNestedInterrupts(page) {
+  for (const which of ['stop', 'partial', 'throwCancel', 'throwDestroy']) {
+    const trace = await page.evaluate((which) => {
+      const { gestures, send } = window
+      const calls = []
+      const a = document.createElement('div')
+      const b = document.createElement('div')
+      document.body.append(a, b)
+      const one = gestures(a, {
+        recognizers: ['multi'],
+        onGesture(e) {
+          if (e.phase !== 'cancel') return
+          if (which === 'stop') {
+            b.addEventListener('keydown', (e) => e.stopPropagation(), { once: true })
+            b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+          } else if (which === 'partial') send(document.body, 'cancel', 20, 2)
+          else {
+            send(b, 'down', 30, 3)
+            try {
+              if (which === 'throwDestroy') two.destroy()
+              else two.cancel('manual')
+            } catch (err) {
+              calls.push(err.message)
+            }
+          }
+        },
+      })
+      const two = gestures(b, {
+        recognizers: ['multi'],
+        onGesture(e) {
+          if (e.phase === 'start') return
+          calls.push([e.id, e.reason ?? e.phase])
+          if (e.id === 2 && which.startsWith('throw')) throw Error('callback')
+        },
+      })
+      send(a, 'down', 10, 1)
+      send(b, 'down', 20, 2)
+      if (which === 'partial') send(b, 'down', 30, 3)
+      window.dispatchEvent(new Event('blur'))
+      for (const id of [2, 3]) {
+        send(document.body, 'move', 35, id)
+        send(document.body, 'up', 40, id)
+      }
+      one.destroy()
+      two.destroy()
+      a.remove()
+      b.remove()
+      return calls
+    }, which)
+    if (which === 'stop') assert.deepEqual(trace, [[2, 'blur']])
+    else if (which === 'partial')
+      assert.deepEqual(trace, [
+        [2, 'pointercancel'],
+        [3, 'blur'],
+      ])
+    else {
+      const reason = which === 'throwDestroy' ? 'destroyed' : 'manual'
+      assert.deepEqual(trace, [[2, reason], [3, reason], 'callback'])
+    }
+  }
+}
+
+// A host can retain input events for its own debugging. Those events target
+// document.body, so they must not pin the detached elements we pressed.
+export async function verifyRetainedEvents(page, cdp) {
+  await page.evaluate(() => {
+    const { gestures } = window
+    const kept = []
+    const idle = gestures(document.createElement('div'))
+    window.exerciseRetention = (n) => {
+      for (let i = 0; i < n; i++) {
+        const el = document.createElement('article')
+        const b = gestures(el, { recognizers: ['multi'] })
+        const pointer = (type, x) =>
+          new PointerEvent(type, { pointerType: 'touch', pointerId: 9, clientX: x, bubbles: true })
+        el.dispatchEvent(pointer('pointerdown', 10))
+        const move = pointer('pointermove', 30)
+        document.body.dispatchEvent(move)
+        kept.push(move)
+        document.body.dispatchEvent(pointer('pointerup', 30))
+        b.destroy()
+      }
+    }
+    window.exerciseRetention(10)
+    window.finishRetention = () => {
+      idle.destroy()
+      kept.length = 0
+      delete window.exerciseRetention
+      delete window.finishRetention
+    }
+  })
+  const sample = async () => {
+    await cdp.send('HeapProfiler.collectGarbage')
+    return cdp.send('Memory.getDOMCounters')
+  }
+  const before = await sample()
+  await page.evaluate(() => window.exerciseRetention(500))
+  const after = await sample()
+  await page.evaluate(() => window.finishRetention())
+  assert.ok(after.nodes <= before.nodes + 1, JSON.stringify({ before, after }))
+  assert.ok(after.jsEventListeners <= before.jsEventListeners)
+}
