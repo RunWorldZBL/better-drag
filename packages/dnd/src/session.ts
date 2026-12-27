@@ -266,7 +266,9 @@ export class Session {
       else item.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
       const box = item.getBoundingClientRect()
       info.point = { x: box.left, y: box.top }
-      this.show(this.propose(zone, this.keyboardRows, this.gap, children.length ? box : undefined))
+      const read = (i: number) =>
+        children[i] === item ? box : children[i]?.getBoundingClientRect()
+      this.show(this.propose(zone, this.keyboardRows, this.gap, read))
     } catch (error) {
       this.cancel('error', error)
     }
@@ -368,15 +370,15 @@ export class Session {
       (zone.opts.virtual
         ? gapAtPoint(zone, this.info.point, zone.opts.virtual)
         : findGap(this.info.point, children.length, read, zone.opts.layout))
-    return this.propose(
-      zone,
-      structure(zone, children),
-      index,
-      rectsItems[index] ?? rectsItems.at(-1),
-    )
+    return this.propose(zone, structure(zone, children), index, read)
   }
 
-  private propose(zone: Entry, saved: Structure, index: number, anchor?: DOMRect) {
+  private propose(
+    zone: Entry,
+    saved: Structure,
+    index: number,
+    read?: (index: number) => DOMRect | undefined,
+  ) {
     const total = zone.opts.virtual ? count(zone.opts.virtual) : saved.rows.length
     this.rejected = false
     const depth =
@@ -396,6 +398,11 @@ export class Session {
       this.rejected = true
       return null
     }
+    // An accept callback may redirect the drop to a different gap.
+    const anchor =
+      !zone.opts.virtual && saved.rows.length
+        ? read?.(saved.rows[drop.index] ? drop.index : saved.rows.length - 1)
+        : undefined
     return { zone, structure: saved, anchor, drop }
   }
 

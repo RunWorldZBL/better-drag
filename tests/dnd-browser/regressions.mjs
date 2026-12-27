@@ -204,6 +204,37 @@ export async function regressions({
     assert.equal(await order(), 'BCA')
     await clean()
   })
+  for (const via of ['pointer', 'keyboard'])
+    await check(`marker follows the index accepted for ${via} input`, async () => {
+      await fresh('<section id="a"><div>A</div><div>B</div><div>C</div><div>D</div></section>')
+      await page.evaluate(() => {
+        const { sortable, log } = window.dnd
+        sortable(document.querySelector('#a'), {
+          autoScroll: false,
+          accept(drop) {
+            drop.index = 3
+            return true
+          },
+          onMove(_, drop) {
+            const line = document.querySelector('[data-bd-placeholder]')
+            log.push([drop.index, line.getBoundingClientRect().top])
+          },
+          onDrop: (drop) => log.push(drop.index),
+        })
+      })
+      if (via === 'pointer') {
+        await down()
+        await page.mouse.move(60, 62)
+        await up()
+      } else {
+        await focus()
+        await key('Enter')
+        await key('Enter')
+      }
+      assert.deepEqual(await trace(), via === 'pointer' ? [[3, 140], [3, 140], 3] : [[3, 140], 3])
+      assert.equal(await order(), 'BCAD')
+      await clean()
+    })
   for (const hook of ['count', 'index', 'selected', 'canDrag']) {
     await check(`throwing ${hook} releases the document`, async () => {
       await fresh(rows)
