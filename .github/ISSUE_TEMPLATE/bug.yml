@@ -1,0 +1,43 @@
+name: Bug report · 报告故障
+description: Something went wrong with a drag, gesture or integration.
+title: "[Bug] "
+labels: ["needs-triage", "bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. Use synthetic input and remove tokens, identifiers, private files and customer data. Never paste a full device log.
+        此处完全公开。请用模拟数据，移除凭据、设备标识、私人文件和业务信息。无需粘贴整份日志。
+  - type: input
+    id: environment
+    attributes:
+      label: Version and environment · 版本与环境
+      placeholder: "better-drag 1.0.0 · React 19 · Android 14 · Chrome · touch"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce · 复现步骤
+      description: Which surface did you touch? What happened before the problem?
+      placeholder: "Open the example. Drag the handle upward, add a second finger, then lift it."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior · 预期结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Observed behavior · 实际结果
+      description: Mention any navigation, screen recreation or change of focus you observed.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal example or shared demo URL · 最小复现或示例链接
+      description: Optional. Open the lab, adjust the parameters and use Share. Review the URL before posting.
