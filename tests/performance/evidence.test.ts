@@ -61,6 +61,19 @@ test('an archived screen mode requires both native observations and every browse
   }
 })
 
+test('a rewritten measurement must match the entire tree and belong to the tested history', async () => {
+  const { verifyArchivedAncestor } = await import('../../tools/performance/archive.ts')
+  // The v1.0.0 release merge and its second parent are two real commits with the same tree.
+  const release = '3a83b4722330d94fd7d9d54d7e7fe478898e961d'
+  const equivalent = `${release}^2`
+  const previous = `${release}^1`
+  verifyArchivedAncestor(release, equivalent, equivalent)
+  verifyArchivedAncestor(previous, 'not-needed-on-original-history', release)
+  assert.throws(() => verifyArchivedAncestor(release, previous, equivalent), /tree mismatch/)
+  assert.throws(() => verifyArchivedAncestor(release, equivalent, previous), /not an ancestor/)
+  assert.throws(() => verifyArchivedAncestor('missing-revision', equivalent, equivalent))
+})
+
 test('publishing evidence requires the same measured pair across performance jobs', async () => {
   const { verifyScale } = await import('../../tools/performance/evidence.ts')
   const good = read('scale')
