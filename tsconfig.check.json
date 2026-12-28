@@ -1,24 +1,18 @@
 {
   "extends": "./tsconfig.json",
-  "include": [
-    "*.ts",
-    "*.tsx",
-    "packages/**/*.ts",
-    "packages/**/*.tsx",
-    "examples/**/*.ts",
-    "examples/**/*.tsx",
-    "tools/**/*.ts",
-    "tools/**/*.tsx",
-    "tests/**/*.ts",
-    "tests/**/*.tsx"
-  ],
+  "include": ["**/*"],
   "exclude": [
     "packages/react-native/**",
     "examples/native/**",
     "tests/native/**",
     "tests/core/**",
     "**/node_modules/**",
-    "tests/comparisons/interact.ts"
+    "tests/comparisons/interact.ts",
+    ".local/**",
+    ".artifacts/**",
+    "**/dist/**",
+    "**/coverage/**",
+    "**/build/**"
   ],
   "compilerOptions": {
     "paths": {

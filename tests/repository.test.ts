@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, globSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, posix, relative, resolve, sep } from 'node:path'
 import { test } from 'node:test'
+import ts from 'typescript'
 
 const root = dirname(import.meta.dirname)
 const read = (path: string) => readFileSync(join(root, path), 'utf8')
@@ -22,6 +23,37 @@ test('new source, tests and tooling use TypeScript by default', () => {
     (file) => /\.(?:[cm]?js|jsx)$/i.test(file) && existsSync(join(root, file)),
   )
   assert.deepEqual(javascript, [], 'Use .ts or .tsx. Document any tool-required JS exception here.')
+
+  // Ask TypeScript to resolve includes, inherited options and exclusions.
+  const checked = new Set<string>()
+  for (const config of [
+    'tsconfig.check.json',
+    'tests/core/tsconfig.json',
+    'tests/native/tsconfig.json',
+    'tests/comparisons/tsconfig.json',
+  ]) {
+    const project = ts.getParsedCommandLineOfConfigFile(
+      join(root, config),
+      {},
+      {
+        ...ts.sys,
+        onUnRecoverableConfigFileDiagnostic(error) {
+          assert.fail(ts.flattenDiagnosticMessageText(error.messageText, '\n'))
+        },
+      },
+    )
+    assert.ok(project?.options.strict && !project.options.noCheck, config)
+    for (const file of project.fileNames) checked.add(resolve(file))
+  }
+  // test:native compiles this Jest suite against the isolated React Native template.
+  checked.add(join(root, 'tests/native/render.test.tsx'))
+  const uncovered = files.filter(
+    (file) =>
+      /\.(?:[cm]?ts|tsx)$/i.test(file) &&
+      existsSync(join(root, file)) &&
+      !checked.has(join(root, file)),
+  )
+  assert.deepEqual(uncovered, [], 'Add new TypeScript sources to a strict project')
 })
 
 test('vendored skill names, directories and file contents match the upstream lock', () => {
