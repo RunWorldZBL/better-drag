@@ -1,0 +1,29 @@
+name: Use case · 提交使用场景
+description: Describe an interaction you want to build, with the behavior you need.
+title: "[Use case] "
+labels: ["needs-triage", "enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is public. Describe your interaction with a small, non-confidential example.
+        此处完全公开。请用一个无敏感信息的小例子描述交互。无需提供内部项目或账号。
+  - type: textarea
+    id: need
+    attributes:
+      label: Interaction and platform · 交互目标与平台
+      placeholder: "On mobile web, a sheet expands before the list inside it starts moving."
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What should happen? · 怎样算达到预期？
+      description: Include what should happen at a boundary, on release or on interruption.
+    validations:
+      required: true
+  - type: textarea
+    id: gap
+    attributes:
+      label: What have you tried? · 尝试过的做法
+      description: A shared example link, an API name or a short description helps.

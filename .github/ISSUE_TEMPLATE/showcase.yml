@@ -1,0 +1,42 @@
+name: Showcase submission · 推荐你的作品
+description: Submit a public project that uses Better Drag for review.
+title: "[Showcase] "
+labels: ["needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Link only to material you can share. Submission does not publish the project on the site.
+        工单公开可见，请只提交可公开的资料。官网收录需要单独审核。请勿提交密钥、私有链接或用户数据。
+  - type: input
+    id: project
+    attributes:
+      label: Project name · 项目名称
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: Public HTTPS demo or source URL · 公开演示或源码地址
+      placeholder: https://example.org/demo
+    validations:
+      required: true
+  - type: textarea
+    id: interaction
+    attributes:
+      label: Interaction, platform and Better Drag version · 用法、平台与版本
+      description: Tell us what to try, where to find the interaction and what Better Drag does.
+    validations:
+      required: true
+  - type: input
+    id: credit
+    attributes:
+      label: Optional credit · 可选署名
+      description: Leave empty for a project-only listing.
+  - type: checkboxes
+    id: permission
+    attributes:
+      label: Permission · 收录许可
+      options:
+        - label: I can authorize this submission and agree to listing the name, link, submitted description and optional credit. 我有权提交，并同意展示项目名称、链接、说明及自选署名。
+          required: true
