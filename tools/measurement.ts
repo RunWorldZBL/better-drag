@@ -3,7 +3,8 @@ import { readdir, readFile } from 'node:fs/promises'
 import { sep } from 'node:path'
 import { archivedInput } from './performance/archive.ts'
 
-export async function sourceDigest(archived = false) {
+export async function sourceDigest(source: 'current' | 'archive' = 'current') {
+  const archived = source === 'archive'
   const hash = createHash('sha256')
   const files = [
     archived ? 'tools/benchmark.mjs' : 'tools/benchmark.ts',
@@ -23,5 +24,5 @@ export async function sourceDigest(archived = false) {
 }
 
 export async function matchesBenchmark(digest: string) {
-  return digest === (await sourceDigest()) || digest === (await sourceDigest(true))
+  return digest === (await sourceDigest()) || digest === (await sourceDigest('archive'))
 }

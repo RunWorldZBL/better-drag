@@ -117,7 +117,7 @@ test('release gates require paired gains and dev.2 ceilings even with consistent
   set(hundred, 0.2, 0.4)
   set(thousand, 1.4, 1)
   set(tenThousand, 11.5, 4.6)
-  await verifyReleases(report, sources)
+  await verifyReleases(report, sources, 'current')
   for (const [row, before, after] of [
     [one, 0.1, 0.4],
     [hundred, 0.2, 0.5],
@@ -131,6 +131,6 @@ test('release gates require paired gains and dev.2 ceilings even with consistent
     const result = copy.results.find((r) => r.count === row.count)
     assert.ok(result)
     set(result, before, after)
-    await assert.rejects(verifyReleases(copy, sources), /release P95/)
+    await assert.rejects(verifyReleases(copy, sources, 'current'), /release P95/)
   }
 })

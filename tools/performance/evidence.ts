@@ -4,8 +4,8 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { type PairedComparisonReport, verify } from '../../tests/comparisons/report.ts'
-import { matchesBenchmark, sourceDigest } from '../measurement.ts'
-import { archivedComparisonDigest, measuredRevision, verifyWorkload } from './archive.ts'
+import { sourceDigest } from '../measurement.ts'
+import { archivedComparisonDigest, measuredRevision, verifyArchivedWorkload } from './archive.ts'
 import {
   type BaselineReport,
   checkBaseline,
@@ -40,7 +40,7 @@ export async function verifyPanels(panels: PanelReport[], sources: Sources) {
   const first = panels[0]
   assert.ok(first)
   const primary = first.screen.before
-  await verifyWorkload(first.workloadSha256, panelFiles)
+  verifyArchivedWorkload(first.workloadSha256, panelFiles)
   const order = tasks.flatMap((task) =>
     (task === 'blank' || task === 'native' ? ['control'] : ['before', 'after']).map((version) => ({
       task,
@@ -126,7 +126,7 @@ export async function verifyScale(report: ScaleReport) {
   assert.deepEqual(report.environment.viewport, { width: 800, height: 840 })
   assert.equal(report.rounds, 4)
   assert.equal(report.steps, 96)
-  await verifyWorkload(report.workloadSha256, scaleFiles)
+  verifyArchivedWorkload(report.workloadSha256, scaleFiles)
   const { before, after } = report.sources
   assert.deepEqual(before, baseline, 'Expected the released dev.3 baseline')
   const { version, runtimeSha256, clean } = await runtimeInfo()
@@ -234,10 +234,10 @@ export async function verifyStandalone(
   environment: Environment,
 ) {
   checkBaseline(performance)
-  assert.ok(await matchesBenchmark(performance.sourceDigest), 'Benchmark sources changed')
+  assert.equal(performance.sourceDigest, await sourceDigest('archive'), 'Benchmark sources changed')
   verifyEnvironment(performance, environment, performance.chrome.version)
   verifyEnvironment(soak, environment)
-  await verifySoak(soak, true)
+  await verifySoak(soak, 'archive')
 }
 
 // #68 recorded the choice of a complete run, not independent percentiles.
@@ -252,7 +252,7 @@ const runs = {
 export async function verifyReplications(read: (name: string) => Buffer = readFileSync) {
   let last = 0
   const medians = []
-  const source = await sourceDigest(true)
+  const source = await sourceDigest('archive')
   let reference: { environments: unknown[]; sources: Sources } | undefined
   for (const [id, expected] of Object.entries(runs)) {
     const prefix = id === 'e' ? 'reports/' : `docs/performance-evidence/26f545c-${id}-`

@@ -1,5 +1,7 @@
 # Chrome 两小时驻留测试
 
+完整运行会覆盖 `reports/soak.json`。请按[复验与更新](../../docs/performance-gates.md#复验与更新)准备独立工作树。仅复核已有长测或运行快测可使用原检出。
+
 在仓库根目录用 Node 24 和本地 Chrome 运行。默认使用 Playwright 的 chrome 通道，可用 CHROME_PATH 指定可执行文件。两种模式均在内存打包测试页，拦截页面网络请求，使用隔离的无头浏览器上下文。
 
 - `node tools/soak.ts --quick` 运行约 6 秒的采样窗口，另加打包、浏览器启动、预热和清理。每 500 毫秒执行一次，共 12 轮，每 4 轮测一次。仅输出 JSON。`--smoke` 等效。
