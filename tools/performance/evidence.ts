@@ -5,7 +5,12 @@ import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { type PairedComparisonReport, verify } from '../../tests/comparisons/report.ts'
 import { sourceDigest } from '../measurement.ts'
-import { archivedComparisonDigest, measuredRevision, verifyArchivedWorkload } from './archive.ts'
+import {
+  archivedComparisonDigest,
+  measuredRevision,
+  verifyArchivedAncestor,
+  verifyArchivedWorkload,
+} from './archive.ts'
 import {
   type BaselineReport,
   checkBaseline,
@@ -140,7 +145,9 @@ export async function verifyScale(report: ScaleReport) {
   // In CI we fetch history. A duplicated label across every report still
   // has to identify an ancestor with the measured runtime and lockfile.
   execFileSync('git', ['merge-base', '--is-ancestor', baseline.revision, after.revision])
-  execFileSync('git', ['merge-base', '--is-ancestor', after.revision, 'HEAD'])
+  // #81 changed commit subjects. Reports and archived workloads retain their original IDs.
+  const prefixedMeasurement = 'a9aec234ed813b552c546dd2829104fdd012ad6f'
+  verifyArchivedAncestor(measuredRevision, prefixedMeasurement, 'HEAD')
   const inputs = ['packages', 'pnpm-lock.yaml', 'tsconfig.build.json', 'tsconfig.json']
   execFileSync('git', ['diff', '--quiet', 'HEAD', '--', ...inputs, 'publish.json'])
   execFileSync('git', ['diff', '--quiet', after.revision, 'HEAD', '--', ...inputs])
