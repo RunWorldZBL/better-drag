@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { checkSize, gzipLimits } from '../../tools/size-budget.mjs'
+import { checkSize, gzipLimits } from '../../tools/size-budget.ts'
 
 test('every bundled entry has an explicit gzip budget checked before packaging', () => {
   const measured = Object.fromEntries(

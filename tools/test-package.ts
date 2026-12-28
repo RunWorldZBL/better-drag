@@ -6,14 +6,29 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright-core'
 import { build } from 'rolldown'
-import { npmEnv } from './npm-env.mjs'
+import { npmEnv } from './npm-env.ts'
 
-const info = JSON.parse(readFileSync('.artifacts/artifact.json', 'utf8'))
+type BrowserApi = typeof import('../packages/entry/src/index.ts') &
+  Partial<typeof import('../packages/entry/src/full.ts')>
+declare global {
+  interface Window {
+    BetterDrag: BrowserApi
+    packageGroup: import('../packages/web/src/index.ts').DragGroup
+  }
+}
+
+const info: {
+  filename: string
+  sha256: string
+  packageBytes: number
+  version: string
+  revision: string
+} = JSON.parse(readFileSync('.artifacts/artifact.json', 'utf8'))
 const tgz = resolve('.artifacts', info.filename)
 assert.equal(info.sha256, createHash('sha256').update(readFileSync(tgz)).digest('hex'))
 assert.equal(info.packageBytes, readFileSync(tgz).length)
 const temp = mkdtempSync(join(tmpdir(), 'bd-consumer-'))
-const run = (program, args) =>
+const run = (program: string, args: string[]) =>
   execFileSync(program, args, { cwd: temp, stdio: 'inherit', env: npmEnv })
 try {
   writeFileSync(
@@ -21,14 +36,25 @@ try {
     JSON.stringify({ name: 'example', private: true, type: 'module' }),
   )
   run('npm', ['install', '--ignore-scripts', '--no-fund', '--no-audit', '--offline', tgz])
-  const installed = JSON.parse(readFileSync(join(temp, 'node_modules/.package-lock.json'), 'utf8'))
+  const installed: { packages: Record<string, unknown> } = JSON.parse(
+    readFileSync(join(temp, 'node_modules/.package-lock.json'), 'utf8'),
+  )
   assert.deepEqual(Object.keys(installed.packages), ['node_modules/better-drag'])
   const dir = join(temp, 'node_modules/better-drag')
-  const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
+  const pkg: {
+    name: string
+    version: string
+    license: string
+    unpkg: string
+    jsdelivr: string
+    dependencies?: Record<string, string>
+    sideEffects: boolean
+    exports: Record<string, unknown>
+  } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
   assert.equal(pkg.version, info.version)
   assert.equal(pkg.license, 'MIT')
   assert.deepEqual(readFileSync(join(dir, 'LICENSE')), readFileSync('LICENSE'), 'Packaged LICENSE')
-  for (const cdn of ['unpkg', 'jsdelivr']) {
+  for (const cdn of ['unpkg', 'jsdelivr'] as const) {
     assert.equal(pkg[cdn], './dist/better-drag.min.js', cdn)
   }
   assert.deepEqual(Object.keys(pkg.dependencies ?? {}), [])
@@ -49,7 +75,7 @@ if(typeof document!=='undefined')drag('.box', options)
   writeFileSync(join(temp, 'usage.ts'), consumer)
   run('node', ['usage.ts'])
   const tsc = resolve('node_modules/typescript/bin/tsc')
-  const typecheck = (...paths) =>
+  const typecheck = (...paths: string[]) =>
     run('node', [
       tsc,
       '--ignoreConfig',
@@ -72,7 +98,7 @@ if(typeof document!=='undefined')drag('.box', options)
     'docs/dnd.md',
     'docs/gestures.md',
   ]
-  const snippets = []
+  const snippets: string[] = []
   for (const path of docs) {
     const input = readFileSync(path, 'utf8')
     const blocks = Array.from(input.matchAll(/^`{3}(tsx?)\n([\s\S]*?)^`{3}/gm))
@@ -81,6 +107,7 @@ if(typeof document!=='undefined')drag('.box', options)
       for (const [, target] of input.matchAll(
         /\]\(((?:docs\/|tests\/|reports\/|GLOSSARY\.md)[^)]*)\)/g,
       )) {
+        assert.ok(target)
         if (target.startsWith('docs/brand/')) continue
         assert.ok(
           packed.includes(
@@ -98,10 +125,12 @@ if(typeof document!=='undefined')drag('.box', options)
       for (const [, label, url] of cards)
         assert.ok(packed.includes(`[${label}](${url})`), `Missing packaged demo link: ${label}`)
       assert.ok(!packed.includes('/docs/brand/'))
+      assert.ok(blocks[0]?.[2] && blocks[1]?.[2], 'Expected two example blocks')
       blocks[0][2] += `\n${blocks[1][2]}`
       blocks.splice(1, 1)
     }
     for (const [_, language, body] of blocks) {
+      assert.ok(language && body)
       const file = `example-${snippets.length}.${language}`
       writeFileSync(join(temp, file), body)
       snippets.push(file)
@@ -147,7 +176,7 @@ export const api = [createNativeDrag, NativeDragView, useNativeDrag, useNativeGe
       ['./dist/better-drag.full.min.js', true],
       ['./dist/better-drag.esm.js', false],
       ['./dist/better-drag.full.esm.js', true],
-    ]) {
+    ] as const) {
       const page = await browser.newPage()
       const url = new URL(file, base).href
       const body = readFileSync(join(dir, file))
@@ -165,9 +194,9 @@ export const api = [createNativeDrag, NativeDragView, useNativeDrag, useNativeGe
       if (!esm) await page.addScriptTag({ url })
       const exports = await page.evaluate(
         async (source) => {
-          const api = source ? await import(source) : window.BetterDrag
-          window.group = api.drag('#drag')
-          return ['sortable', 'gestures', 'createDevTools', 'createPreviewQueue'].map(
+          const api: BrowserApi = source ? await import(source) : window.BetterDrag
+          window.packageGroup = api.drag('#drag')
+          return (['sortable', 'gestures', 'createDevTools', 'createPreviewQueue'] as const).map(
             (name) => typeof api[name],
           )
         },
@@ -178,7 +207,10 @@ export const api = [createNativeDrag, NativeDragView, useNativeDrag, useNativeGe
       await page.mouse.down()
       await page.mouse.move(92, 85)
       await page.mouse.up()
-      assert.deepEqual(await page.evaluate(() => group.at(0).position), { x: 76, y: 69 })
+      assert.deepEqual(await page.evaluate(() => window.packageGroup.at(0)?.position), {
+        x: 76,
+        y: 69,
+      })
       await page.close()
     }
   } finally {

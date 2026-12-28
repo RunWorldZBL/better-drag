@@ -38,7 +38,7 @@ export function Handle() {
 ```sh
 node --test tests/native-*.test.ts
 ./tools/dev exec tsc -p tests/native/tsconfig.json
-node tools/native.mjs test
+node tools/native.ts test
 ```
 
 最后一条命令会用模板的 TypeScript 配置检查示例和渲染测试，然后通过 React Native Jest preset 运行组件测试。
@@ -50,7 +50,7 @@ node tools/native.mjs test
 ```sh
 sim=$(xcrun simctl create BetterDrag-QC com.apple.CoreSimulator.SimDeviceType.iPhone-17 com.apple.CoreSimulator.SimRuntime.iOS-27-0)
 xcrun simctl boot "$sim"
-node tools/native.mjs ios "$sim"
+node tools/native.ts ios "$sim"
 xcrun simctl shutdown "$sim"
 ```
 
@@ -61,8 +61,8 @@ xcrun simctl shutdown "$sim"
 需要 JDK 17、Android SDK 37、Build Tools 37.0.0、NDK 28.2.13676358、CMake 3.22.1、ADB 和一台空闲的专用 AVD。默认构建 arm64，其他架构可指定 `BETTER_DRAG_ABI`。模板使用开发测试签名配置，生成的 APK 仅用于本地验收。测试脚本只接受名称以 `BetterDrag_` 或 `BetterDrag-` 开头的模拟器，操作范围限于指定模拟器上的示例应用。
 
 ```sh
-node tools/native.mjs android
-node tools/native-android.mjs emulator-5586
+node tools/native.ts android
+node tools/native-android.ts emulator-5586
 ```
 
 替换上面的端口号以匹配专用 AVD。脚本安装 APK、启动应用、读取无障碍节点、拖动并核对坐标，再点击复位并检查位置。截图保存在 `.local/native/android-drag.png`。
@@ -70,8 +70,8 @@ node tools/native-android.mjs emulator-5586
 要在专用模拟器上同时验证双指接管，使用测试入口构建。普通 `android` 构建只包含示例。以下命令需要竖屏、原始显示尺寸、支持多点触控的 Android Emulator 和支持 `event send` 的模拟器控制台。
 
 ```sh
-node tools/native.mjs android-probe
-node tools/native-android.mjs emulator-5586 --probe
+node tools/native.ts android-probe
+node tools/native-android.ts emulator-5586 --probe
 ```
 
 脚本按屏幕尺寸和触摸坐标范围换算位置，向模拟器的两个触点槽位发送按下、移动和抬起事件。先在独立手势区同时缩放和旋转，再打开测试专用的 Probe 页面，单指拖动后保持按下并加入第二指。页面记录 `onDragStart` 是否先于变换以及 `onTransform` 的实际阶段，只合并连续的 `update`。脚本从无障碍节点读回顺序、触点数、缩放比例及角度，并保存 `.local/native/android-transform.png` 与 `.local/native/android-transfer.png`。

@@ -5,10 +5,10 @@ import { dirname, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
-const target = process.argv[2]
-assert.match(target ?? '', /^emulator-\d+$/, 'Pass a dedicated emulator serial')
+const target = process.argv[2] ?? ''
+assert.match(target, /^emulator-\d+$/, 'Pass a dedicated emulator serial')
 const workspace = resolve(dirname(fileURLToPath(import.meta.url)), '../.local/native')
-function adb(...args) {
+function adb(...args: string[]) {
   return execFileSync('adb', ['-s', target, ...args], { maxBuffer: 10_000_000, timeout: 90_000 })
 }
 assert.match(adb('emu', 'avd', 'name').toString(), /^BetterDrag[_-]/, 'Use a BetterDrag test AVD')
@@ -27,12 +27,15 @@ async function screen(expected = 'Draggable tile') {
   }
   throw new Error('Example not visible on its test AVD')
 }
-function area(xml, token) {
+function area(xml: string, token: string) {
   const node = xml.match(/<node\s[^>]*>/g)?.find((node) => node.includes(token))
   assert.ok(node, `Missing ${token}`)
   const matches = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node)
   assert.ok(matches)
-  const [left, top, right, bottom] = matches.slice(1).map(Number)
+  const left = Number(matches[1]),
+    top = Number(matches[2]),
+    right = Number(matches[3]),
+    bottom = Number(matches[4])
   return {
     x: Math.floor((left + right) / 2),
     y: Math.floor((top + bottom) / 2),
@@ -69,7 +72,7 @@ console.log('Android smoke passed: drag, position readout, reset and restored ti
 
 // Send a two-slot multitouch sequence to the dedicated emulator, not a JS driver.
 // The physical display and kernel axes use different coordinate systems.
-async function transform(surface, panFirst) {
+async function transform(surface: ReturnType<typeof area>, panFirst: boolean) {
   const size = adb('shell', 'wm', 'size').toString()
   const display = /Physical size: (\d+)x(\d+)/.exec(size)
   assert.ok(
@@ -77,7 +80,7 @@ async function transform(surface, panFirst) {
     'Expected an unscaled portrait AVD',
   )
   const axes = adb('shell', 'getevent', '-lp').toString()
-  function range(axis) {
+  function range(axis: 'X' | 'Y') {
     const match = new RegExp(`ABS_MT_POSITION_${axis}[^\\n]*min 0, max (\\d+)`).exec(axes)
     assert.ok(match, 'Expected a multitouch device')
     return Number(match[1])
@@ -87,11 +90,11 @@ async function transform(surface, panFirst) {
   const radius = Math.round(Math.min(surface.width, surface.height) * 0.21)
   assert.ok(radius > 48, 'Transform surface must be visible')
   const { x, y } = surface
-  function frame(...events) {
+  function frame(...events: string[]) {
     const result = adb('emu', 'event', 'send', ...events, '0:0:0').toString()
     assert.match(result, /^OK/)
   }
-  function at(x, y) {
+  function at(x: number, y: number) {
     return [`3:53:${Math.round(x * sx)}`, `3:54:${Math.round(y * sy)}`]
   }
   // Linux input events: ABS_MT_SLOT, ABS_MT_TRACKING_ID, position, pressure and BTN_TOUCH.

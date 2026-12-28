@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright-core'
+import { type Browser, chromium } from 'playwright-core'
 import { preview } from 'vite'
 
 // Serve only the built fixture on an ephemeral loopback port.
@@ -9,7 +9,7 @@ const server = await preview({
   build: { outDir: '../../.artifacts/browser' },
   preview: { host: '127.0.0.1', port: 0, open: false },
 })
-let browser
+let browser: Browser | undefined
 try {
   const address = server.httpServer.address()
   assert(address && typeof address !== 'string')
@@ -18,7 +18,7 @@ try {
     process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' },
   )
   const page = await browser.newPage({ hasTouch: true, viewport: { width: 390, height: 844 } })
-  const errors = []
+  const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.setDefaultTimeout(5000)
   await page.goto(url)
@@ -27,7 +27,7 @@ try {
     ['mouse', () => button.click()],
     ['touch', () => button.tap()],
     ['keyboard', () => button.press('Enter')],
-  ]) {
+  ] as const) {
     await act()
     await page.locator('output').getByText(device, { exact: true }).waitFor()
     console.log('Probe passed:', device)

@@ -16,10 +16,10 @@ export const gzipLimits = {
   './react-native': 11776,
 }
 
-export function checkSize(measured) {
+export function checkSize(measured: Record<string, { gzip: number }>) {
   for (const [key, { gzip }] of Object.entries(measured)) {
     if (!Object.hasOwn(gzipLimits, key)) throw Error(`Unbudgeted entry ${key}`)
-    const limit = gzipLimits[key]
+    const limit = gzipLimits[key as keyof typeof gzipLimits]
     if (!Number.isInteger(gzip) || gzip <= 0 || gzip > limit)
       throw Error(`${key} gzip size ${gzip} exceeds the ${limit} byte budget`)
   }
