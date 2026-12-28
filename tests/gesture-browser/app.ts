@@ -94,3 +94,14 @@ function send(element: Element, type: string, x: number, id = 501) {
   )
 }
 Object.assign(window, { gestures, send })
+
+// Playwright evaluates callbacks in this page. Keep its globals local to this suite.
+export type GestureWindow = Window & {
+  events: typeof events
+  handler: Pick<typeof handler, 'destroy'>
+  multi: typeof multi
+  double: typeof double
+  expire: typeof expire
+  gestures: typeof gestures
+  send: typeof send
+}

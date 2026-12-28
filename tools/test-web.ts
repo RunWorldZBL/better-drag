@@ -1,13 +1,38 @@
 import assert from 'node:assert/strict'
 import { after, before, beforeEach, test } from 'node:test'
-import { chromium } from 'playwright-core'
-import { createServer } from 'vite'
+import { type Browser, type CDPSession, chromium, type Page } from 'playwright-core'
+import { createServer, type ViteDevServer } from 'vite'
 
-let server, browser, page, cdp
+import type { DragEvent, DragInput, Point } from '../packages/core/src/index.ts'
+import type {
+  DragController,
+  DragGroup,
+  DragPlugin,
+  WebDragOptions,
+} from '../packages/web/src/index.ts'
+
+// Browser globals from tests/web/index.html, scoped to this test module.
+declare const lib: typeof import('../packages/web/src/index.ts')
+declare const box: HTMLButtonElement
+declare const outer: HTMLDivElement
+declare const trace: DragEvent[]
+declare let clicks: number
+declare const window: Window & {
+  api: DragController
+  parentDrag: DragController
+  second: DragController
+  group: DragGroup
+  pluginLog: [string, string][]
+  data: [number, Point]
+}
+let server: ViteDevServer
+let browser: Browser
+let page: Page
+let cdp: CDPSession
 const state = () =>
   page.evaluate(() => ({
-    position: api.position,
-    phase: api.phase,
+    position: window.api.position,
+    phase: window.api.phase,
     style: box.style.translate,
     transform: box.style.transform,
     clicks,
@@ -17,7 +42,7 @@ async function start(x = 40, y = 40) {
   await page.mouse.move(x, y)
   await page.mouse.down()
 }
-async function touch(type, points) {
+async function touch(type: 'Start' | 'Move' | 'End' | 'Cancel', points: [number, number][]) {
   await cdp.send('Input.dispatchTouchEvent', {
     type: `touch${type}`,
     touchPoints: points.map(([x, y], i) => ({ x, y, id: i + 1 })),
@@ -37,8 +62,10 @@ beforeEach(async () => {
   if (page) await page.close()
   page = await browser.newPage({ hasTouch: true, viewport: { width: 500, height: 600 } })
   cdp = await page.context().newCDPSession(page)
-  await page.goto(new URL('tests/web/', server.resolvedUrls.local[0]).href)
-  assert.ok(await page.evaluate(() => window.lib), 'web entry should load')
+  const url = server.resolvedUrls?.local[0]
+  assert.ok(url, 'Vite must serve the Web fixture locally')
+  await page.goto(new URL('tests/web/', url).href)
+  assert.ok(await page.evaluate(() => typeof lib.drag === 'function'), 'web entry should load')
 })
 after(async () => {
   await browser?.close()
@@ -47,7 +74,7 @@ after(async () => {
 test('tap survives, a free diagonal drag follows both axes and does not click even on return', async () => {
   await page.evaluate(() => {
     window.api = lib.drag(box)
-    api.on('*', (e) => trace.push(e))
+    window.api.on('*', (e) => trace.push(e))
   })
   await page.mouse.click(40, 40)
   await start()
@@ -116,19 +143,19 @@ test('arrows stay focused, respect bounds, and Shift accelerates', async () => {
 })
 
 test('nested drags transfer only unconsumed travel, or wait for the next press in discrete mode', async () => {
-  for (const mode of ['continuous', 'discrete', false]) {
+  for (const mode of ['continuous', 'discrete', false] as const) {
     await page.evaluate((mode) => {
       window.parentDrag = lib.drag(outer, { onDragMove: (e) => trace.push(e) })
       window.api = lib.drag(box, {
         bounds: { left: 0, top: 0, right: 15, bottom: 50 },
-        handoff: mode && { target: parentDrag, mode, axis: 'y' },
+        handoff: mode && { target: window.parentDrag, mode, axis: 'y' },
       })
     }, mode)
     await start()
     await page.mouse.move(100, 130)
     await page.mouse.up()
     assert.deepEqual((await state()).position, { x: 15, y: 50 })
-    assert.deepEqual(await page.evaluate(() => parentDrag.position), {
+    assert.deepEqual(await page.evaluate(() => window.parentDrag.position), {
       x: 0,
       y: mode === 'continuous' ? 40 : 0,
     })
@@ -136,12 +163,12 @@ test('nested drags transfer only unconsumed travel, or wait for the next press i
       await start(60, 90)
       await page.mouse.move(60, 120)
       await page.mouse.up()
-      assert.deepEqual(await page.evaluate(() => parentDrag.position), { x: 0, y: 30 })
+      assert.deepEqual(await page.evaluate(() => window.parentDrag.position), { x: 0, y: 30 })
     }
-    assert.equal(await page.evaluate(() => parentDrag.phase), 'idle')
+    assert.equal(await page.evaluate(() => window.parentDrag.phase), 'idle')
     await page.evaluate(() => {
-      api.destroy()
-      parentDrag.destroy()
+      window.api.destroy()
+      window.parentDrag.destroy()
     })
   }
 })
@@ -155,52 +182,55 @@ test('auto, controlled and pure events can switch while preserving host CSS and 
   await page.mouse.up()
   assert.equal((await state()).style, '11px 4px')
   assert.equal(await page.evaluate(() => box.style.touchAction), '')
-  await page.evaluate(() => api.updateOptions({ mode: 'controlled', position: { x: 10, y: 20 } }))
+  await page.evaluate(() =>
+    window.api.updateOptions({ mode: 'controlled', position: { x: 10, y: 20 } }),
+  )
   assert.equal((await state()).style, '11px 4px')
   assert.equal(await page.evaluate(() => box.style.touchAction), 'none')
-  await page.evaluate(() => api.updateOptions({ mode: 'auto' }))
+  await page.evaluate(() => window.api.updateOptions({ mode: 'auto' }))
   assert.deepEqual(
     await page.evaluate(() => [box.getBoundingClientRect().left, box.getBoundingClientRect().top]),
     [41, 44],
   )
-  await page.evaluate(() => api.destroy())
+  await page.evaluate(() => window.api.destroy())
   assert.equal((await state()).style, '11px 4px')
   assert.equal(await page.evaluate(() => box.style.touchAction), '')
   assert.equal((await state()).phase, 'destroyed')
 })
 test('a live selector binds and removes instances once and disposes plugins in reverse order', async () => {
   await page.evaluate(() => {
-    const plugin = (name, priority) => ({
+    window.pluginLog = []
+    const plugin = (name: string, priority: number): DragPlugin => ({
       name,
       priority,
       install(api) {
-        trace.push([name, api.element.id])
-        return () => trace.push([`-${name}`, api.element.id])
+        window.pluginLog.push([name, api.element.id])
+        return () => window.pluginLog.push([`-${name}`, api.element.id])
       },
     })
     window.group = lib.drag('button', { live: true, plugins: [plugin('b', 1), plugin('a', 10)] })
-    group.use(plugin('a', 1))
-    group.on('change', () => clicks++)
+    window.group.use(plugin('a', 1))
+    window.group.on('change', () => clicks++)
     const other = box.cloneNode()
+    if (!(other instanceof HTMLButtonElement)) throw new Error('Expected a cloned button')
     other.id = 'other'
     outer.append(other)
   })
-  assert.equal(await page.evaluate(() => group.length), 2)
+  assert.equal(await page.evaluate(() => window.group.length), 2)
   await page.evaluate(() => {
-    group.moveBy({ x: 0, y: 2 })
+    window.group.moveBy({ x: 0, y: 2 })
     box.remove()
   })
-  assert.deepEqual(await page.evaluate(() => [group.at(0).element.id, group.length, clicks]), [
-    'other',
-    1,
-    2,
-  ])
+  assert.deepEqual(
+    await page.evaluate(() => [window.group.at(0)?.element.id, window.group.length, clicks]),
+    ['other', 1, 2],
+  )
   await page.evaluate(() => {
-    group.destroy()
-    group.destroy()
+    window.group.destroy()
+    window.group.destroy()
     outer.append(box)
   })
-  assert.deepEqual(await page.evaluate(() => [trace, group.length]), [
+  assert.deepEqual(await page.evaluate(() => [window.pluginLog, window.group.length]), [
     [
       ['a', 'box'],
       ['b', 'box'],
@@ -225,10 +255,10 @@ test('two touches can cancel, transfer from the current pose, or remain independ
     [78, 79],
   ])
   assert.deepEqual((await state()).position, { x: 0, y: 0 })
-  assert.equal(await page.evaluate(() => trace[0].reason), 'second-pointer')
+  assert.equal(await page.evaluate(() => trace[0]?.reason), 'second-pointer')
   await touch('End', [])
   await page.evaluate(() =>
-    api.updateOptions({
+    window.api.updateOptions({
       secondPointer: 'takeover',
       onTakeover: (points, pos) => {
         window.data = [points.length, pos]
@@ -245,8 +275,9 @@ test('two touches can cancel, transfer from the current pose, or remain independ
   assert.deepEqual((await state()).position, { x: 24, y: 17 })
   await touch('End', [])
   await page.evaluate(() => {
-    api.reset()
+    window.api.reset()
     const other = box.cloneNode()
+    if (!(other instanceof HTMLButtonElement)) throw new Error('Expected a cloned button')
     other.id = 'other'
     outer.append(other)
     window.second = lib.drag(other)
@@ -260,7 +291,7 @@ test('two touches can cancel, transfer from the current pose, or remain independ
     [75, 125],
   ])
   await touch('End', [])
-  assert.deepEqual(await page.evaluate(() => [api.position, second.position]), [
+  assert.deepEqual(await page.evaluate(() => [window.api.position, window.second.position]), [
     { x: 10, y: 10 },
     { x: 40, y: 10 },
   ])
@@ -270,50 +301,53 @@ test('resize, animation, disable, pause and reduced motion follow runtime option
     window.api = lib.drag(box, { bounds: 'parent', inertia: true, onSettled: (e) => trace.push(e) })
   })
   await page.evaluate(() => {
-    api.moveTo({ x: 500, y: 500 })
+    window.api.moveTo({ x: 500, y: 500 })
   })
   assert.deepEqual((await state()).position, { x: 240, y: 140 })
   await page.evaluate(() => {
     outer.style.height = '100px'
   })
-  await page.waitForFunction(() => api.position.y === 40, undefined, { timeout: 1500 })
+  await page.waitForFunction(() => window.api.position.y === 40, undefined, { timeout: 1500 })
   await page.evaluate(() => {
-    api.reset()
-    api.disable()
+    window.api.reset()
+    window.api.disable()
   })
   await start()
   await page.mouse.move(120, 100)
   await page.mouse.up()
   assert.deepEqual((await state()).position, { x: 0, y: 0 })
-  await page.evaluate(() => api.enable())
+  await page.evaluate(() => window.api.enable())
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.evaluate(
-    () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+    () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
   )
   await start()
   await page.mouse.move(55, 55, { steps: 3 })
   await page.mouse.up()
   assert.deepEqual((await state()).position, { x: 15, y: 15 })
   assert.equal((await state()).phase, 'idle')
-  await page.evaluate(() => api.updateOptions({ reducedMotion: false, inertia: { friction: 8 } }))
+  await page.evaluate(() =>
+    window.api.updateOptions({ reducedMotion: false, inertia: { friction: 8 } }),
+  )
   await start(60, 60)
   await page.mouse.move(120, 60, { steps: 5 })
   await page.mouse.up()
-  await page.waitForFunction(() => api.position.x > 75)
-  await page.evaluate(() => api.pause())
+  await page.waitForFunction(() => window.api.position.x > 75)
+  await page.evaluate(() => window.api.pause())
   const paused = (await state()).position
   await page.evaluate(
-    () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
+    () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
   )
   assert.deepEqual((await state()).position, paused)
-  await page.evaluate(() => api.resume())
-  await page.waitForFunction(() => api.phase === 'idle', undefined, { timeout: 3500 })
+  await page.evaluate(() => window.api.resume())
+  await page.waitForFunction(() => window.api.phase === 'idle', undefined, { timeout: 3500 })
 })
 
 test('implicit touch capture on a nested canvas can transfer to its draggable host', async () => {
   await page.evaluate(() => {
-    box.replaceChildren(document.createElement('canvas'))
-    box.firstChild.style.cssText = 'display:block;width:100%;height:100%'
+    const canvas = document.createElement('canvas')
+    box.replaceChildren(canvas)
+    canvas.style.cssText = 'display:block;width:100%;height:100%'
     window.api = lib.drag(box, { onCancel: (e) => trace.push(e) })
   })
   await touch('Start', [[40, 40]])
@@ -327,6 +361,7 @@ test('implicit touch capture on a nested canvas can transfer to its draggable ho
 
 test('an activated handoff neither loses a tiny residual nor cancels a newer target session', async () => {
   const result = await page.evaluate(() => {
+    const trace: (number | 'tap')[] = []
     const other = lib.drag(outer, {
       deadZone: 12,
       onTap: () => trace.push('tap'),
@@ -336,7 +371,13 @@ test('an activated handoff neither loses a tiny residual nor cancels a newer tar
       bounds: { left: 0, top: 0, right: 40, bottom: 50 },
       handoff: { target: other },
     })
-    const at = (x, time, id = 1) => ({ x, y: 0, id, time, pointerType: 'touch' })
+    const at = (x: number, time: number, id = 1): DragInput => ({
+      x,
+      y: 0,
+      id,
+      time,
+      pointerType: 'touch',
+    })
     source.session.down(at(0, 1))
     source.session.move(at(42, 21))
     source.session.up(at(42, 22))
@@ -354,19 +395,20 @@ test('an activated handoff neither loses a tiny residual nor cancels a newer tar
     return value
   })
   assert.equal(result.first, 2)
-  assert.ok(result.trace[0] > 0)
+  assert.ok(typeof result.trace[0] === 'number' && result.trace[0] > 0)
   assert.equal(result.last, 32)
   assert.equal(result.phase, 'dragging')
 })
 
 test('release does not detach interruption handlers before animation settles', async () => {
   const outcomes = await page.evaluate(async () => {
+    const trace: (string | undefined)[] = []
     const outcomes = []
     for (const reason of ['blur', 'pagehide', 'escape', 'hidden', 'detached']) {
       const node = document.createElement('button')
       document.body.append(node)
       const api = lib.drag(node, { inertia: true, onCancel: (e) => trace.push(e.reason) })
-      const pointer = (type, x) =>
+      const pointer = (type: string, x: number) =>
         node.dispatchEvent(new PointerEvent(type, { pointerId: 1, bubbles: true, clientX: x }))
       pointer('pointerdown', 0)
       await new Promise((resolve) => setTimeout(resolve, 8))
@@ -377,12 +419,12 @@ test('release does not detach interruption handlers before animation settles', a
       else if (reason === 'hidden') {
         Object.defineProperty(document, 'hidden', { value: true, configurable: true })
         document.dispatchEvent(new Event('visibilitychange'))
-        delete document.hidden
+        Reflect.deleteProperty(document, 'hidden')
       } else if (reason === 'detached') {
         node.remove()
         await Promise.resolve()
       } else window.dispatchEvent(new Event(reason))
-      outcomes.push([reason, phase, api.phase, trace.pop(), api.position.x])
+      outcomes.push([reason, phase, api.phase, trace.pop(), api.position.x] as const)
       api.destroy()
       node.remove()
     }
@@ -398,6 +440,7 @@ test('release does not detach interruption handlers before animation settles', a
 
 test('group removal delivers the same cancel to listeners and always tears down all plugins', async () => {
   const result = await page.evaluate(() => {
+    const trace: (string | undefined)[] = []
     const group = lib.drag([box, outer])
     group.on('cancel', (e) => trace.push(e.reason))
     group.use({ name: 'first', install: (c) => () => trace.push(c.element.id) })
@@ -407,11 +450,13 @@ test('group removal delivers the same cancel to listeners and always tears down 
         throw Error('cleanup')
       },
     })
-    group.at(0).session.down({ x: 0, y: 0, time: 1 })
+    const first = group.at(0)
+    if (!first) throw new Error('Expected a group member')
+    first.session.down({ x: 0, y: 0, time: 1 })
     try {
       group.destroy()
     } catch (e) {
-      trace.push(e.message)
+      trace.push(e instanceof Error ? e.message : String(e))
     }
     group.destroy()
     return { trace, length: group.length }
@@ -424,9 +469,12 @@ test('group removal delivers the same cancel to listeners and always tears down 
 
 test('live removal emits a single cancel for the active group member', async () => {
   const result = await page.evaluate(async () => {
+    const trace: (string | undefined)[] = []
     const group = lib.drag('#box', { live: true })
     group.on('cancel', (e) => trace.push(e.reason))
-    group.at(0).session.down({ x: 0, y: 0, time: 1 })
+    const first = group.at(0)
+    if (!first) throw new Error('Expected a group member')
+    first.session.down({ x: 0, y: 0, time: 1 })
     box.remove()
     await Promise.resolve()
     group.destroy()
@@ -437,13 +485,14 @@ test('live removal emits a single cancel for the active group member', async () 
 
 test('repeated equivalent handoff options preserve the target and floating point noise never starts it', async () => {
   const value = await page.evaluate(() => {
+    const trace: (string | undefined)[] = []
     const target = lib.drag(outer, {
       onCancel: (e) => trace.push(e.reason),
       onDown: () => trace.push('start'),
     })
-    const opts = () => ({ handoff: { target, axis: 'x' } })
+    const opts = (): WebDragOptions => ({ handoff: { target, axis: 'x' } })
     const src = lib.drag(box, { ...opts(), sensitivity: 0.1 })
-    const at = (x, time) => ({ x, y: 0, time })
+    const at = (x: number, time: number) => ({ x, y: 0, time })
     src.session.down(at(0, 0))
     src.session.move(at(3, 1))
     src.session.up(at(4, 2))
@@ -491,8 +540,8 @@ test('an empty cancellation reason cancels both sides of a handoff without commi
       handoff: { target },
     })
     const outcomes = [source, target].map((control) => {
-      const events = []
-      for (const type of ['cancel', 'release', 'settled'])
+      const events: [DragEvent['type'], string | undefined, boolean][] = []
+      for (const type of ['cancel', 'release', 'settled'] as const)
         control.on(type, (e) => events.push([e.type, e.reason, e.commit]))
       return events
     })
@@ -513,9 +562,10 @@ test('an empty cancellation reason cancels both sides of a handoff without commi
 test('synthetic pen pressure reaches public drag events, including zero and the browser default', async () => {
   const samples = await page.evaluate(() => {
     const control = lib.drag(box)
-    for (const type of ['down', 'dragMove', 'release'])
+    const trace: [DragEvent['type'], DragEvent['pointerType'], number | undefined][] = []
+    for (const type of ['down', 'dragMove', 'release'] as const)
       control.on(type, (e) => trace.push([e.type, e.pointerType, e.input.pressure]))
-    const send = (type, clientX, options) =>
+    const send = (type: string, clientX: number, options: PointerEventInit) =>
       box.dispatchEvent(
         new PointerEvent(type, { pointerId: 7, pointerType: 'pen', clientX, ...options }),
       )
@@ -536,8 +586,8 @@ test('synthetic pen pressure reaches public drag events, including zero and the 
 
 test('restarting inside onCancel cancels the old recipient before accepting another contact', async () => {
   const result = await page.evaluate(() => {
-    const at = (x, time, id) => ({ x, y: 0, time, id })
-    const reasons = []
+    const at = (x: number, time: number, id: number) => ({ x, y: 0, time, id })
+    const reasons: (string | undefined)[] = []
     const target = lib.drag(outer, { onCancel: (event) => reasons.push(event.reason) })
     const source = lib.drag(box, {
       bounds: { left: 0, top: 0, right: 50, bottom: 50 },
@@ -559,8 +609,8 @@ test('restarting inside onCancel cancels the old recipient before accepting anot
 
 test('a recipient restarting the source sees its restored position and the original cancellation', async () => {
   const result = await page.evaluate(() => {
-    const at = (x, time, id) => ({ x, y: 0, time, id })
-    const events = []
+    const at = (x: number, time: number, id: number) => ({ x, y: 0, time, id })
+    const events: ['source' | 'target', string | undefined][] = []
     const target = lib.drag(outer, {
       onCancel(event) {
         events.push(['target', event.reason])
@@ -597,8 +647,8 @@ test('a recipient restarting the source sees its restored position and the origi
 
 test('a new handoff started inside onCancel survives the old cleanup', async () => {
   const result = await page.evaluate(() => {
-    const at = (x, time, id) => ({ x, y: 0, time, id })
-    const events = []
+    const at = (x: number, time: number, id: number) => ({ x, y: 0, time, id })
+    const events: (string | undefined)[] = []
     const target = lib.drag(outer, { onCancel: (event) => events.push(event.reason) })
     const source = lib.drag(box, {
       bounds: { left: 0, top: 0, right: 50, bottom: 50 },

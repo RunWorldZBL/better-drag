@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict'
+import type { CDPSession, Page } from 'playwright-core'
+import type { GestureOptions } from '../../packages/gestures/src/index.ts'
+import type { GestureWindow } from './app.ts'
 
-export async function verifyReentry(page) {
+type PositionTrace = [string, number][]
+declare const window: GestureWindow & {
+  finishInterrupt(): string[]
+  exerciseRetention(n: number): void
+  finishRetention(): void
+  finishCapture(): PositionTrace
+  releaseForwarded(): void
+  endForwarded(): string[]
+}
+
+export async function verifyReentry(page: Page) {
   // B was bound before A's release. Its next press may reuse A's pointer ID.
   for (const type of ['up', 'cancel']) {
     for (const restart of [false, true]) {
@@ -9,7 +22,7 @@ export async function verifyReentry(page) {
           const { gestures, send } = window
           const a = document.createElement('div')
           const b = document.createElement('div')
-          const trace = []
+          const trace: PositionTrace = []
           const first = gestures(a, {
             recognizers: ['multi'],
             onGesture(e) {
@@ -52,11 +65,11 @@ export async function verifyReentry(page) {
   }
 }
 
-export async function verifyInterrupts(page) {
+export async function verifyInterrupts(page: Page) {
   for (const reason of ['escape', 'blur', 'pagehide', 'hidden']) {
     const result = await page.evaluate((reason) => {
       const { gestures, send } = window
-      const trace = []
+      const trace: (string | undefined)[] = []
       const a = document.createElement('main')
       const b = document.createElement('section')
       const first = gestures(a, {
@@ -83,7 +96,7 @@ export async function verifyInterrupts(page) {
         try {
           document.dispatchEvent(new Event('visibilitychange'))
         } finally {
-          delete document.hidden
+          Reflect.deleteProperty(document, 'hidden')
         }
       } else window.dispatchEvent(new Event(reason))
       send(document.body, 'up', 130)
@@ -96,11 +109,11 @@ export async function verifyInterrupts(page) {
 }
 
 // The same element can be reused by another binding while capture is being lost.
-export async function verifyCaptureLoss(page) {
+export async function verifyCaptureLoss(page: Page) {
   const trace = await page.evaluate(() => {
     const { gestures, send } = window
     const pad = document.createElement('div')
-    const calls = []
+    const calls: (string | undefined)[] = []
     const a = gestures(pad, {
       recognizers: ['multi'],
       accept: (e) => e.clientX < 50,
@@ -126,13 +139,13 @@ export async function verifyCaptureLoss(page) {
   assert.deepEqual(trace, ['lostcapture', 'start', 'end'])
 }
 
-export async function verifyOverlap(page) {
+export async function verifyOverlap(page: Page) {
   for (const mode of ['independent', 'shared', 'capture', 'double']) {
     const actual = await page.evaluate(async (mode) => {
       const { gestures, send } = window
       const a = document.createElement('div')
       const b = mode === 'capture' ? a : document.createElement('div')
-      const calls = []
+      const calls: [number, string, string][] = []
       const first = gestures(a, {
         accept: (e) => e.pointerId === 1,
         recognizers: ['multi'],
@@ -140,7 +153,7 @@ export async function verifyOverlap(page) {
           if (e.phase === 'cancel') send(b, 'down', 100, 3)
         },
       })
-      const rules =
+      const rules: GestureOptions =
         mode === 'double'
           ? { mode: 'exclusive', recognizers: [{ name: 'doubleTap', interval: 60 }, 'tap'] }
           : { recognizers: [mode === 'independent' ? 'multi' : 'pan'] }
@@ -188,13 +201,13 @@ export async function verifyOverlap(page) {
   }
 }
 
-export async function verifyWindowSnapshot(page) {
+export async function verifyWindowSnapshot(page: Page) {
   // An earlier window listener starts eight already-bound gestures before the
   // library first sees blur. All eight must receive that same interruption.
   const trace = await page.evaluate(() => {
     const { send, gestures } = window
     const b = document.createElement('div')
-    const calls = []
+    const calls: [number, string][] = []
     window.addEventListener('blur', () => send(b, 'down', 30), { once: true })
     const bindings = Array.from({ length: 8 }, (_, i) =>
       gestures(b, {
@@ -215,7 +228,7 @@ export async function verifyWindowSnapshot(page) {
   )
 }
 
-export async function verifyInterruptOrder(page) {
+export async function verifyInterruptOrder(page: Page) {
   // Real Escape checkpoints microtasks between the parent's and child's listeners.
   await page.evaluate(() => {
     const { gestures } = window
@@ -225,7 +238,7 @@ export async function verifyInterruptOrder(page) {
     b.style.height = '100%'
     document.body.append(a)
     a.append(b)
-    const trace = []
+    const trace: string[] = []
     const first = gestures(a, {
       recognizers: ['multi'],
       onGesture: (e) => {
@@ -259,10 +272,10 @@ export async function verifyInterruptOrder(page) {
 
 // Both elements have an old press. B is pressed again by A's end callback
 // before the browser reaches B's old pointerup listener.
-export async function verifyIdReuse(page) {
+export async function verifyIdReuse(page: Page) {
   const trace = await page.evaluate(() => {
     const { gestures, send } = window
-    const calls = []
+    const calls: PositionTrace = []
     const a = document.createElement('div')
     const b = document.createElement('div')
     const one = gestures(a, {
@@ -296,11 +309,11 @@ export async function verifyIdReuse(page) {
 
 // A second event can itself be stopped or affect just one independent stream.
 // Neither case may shield the other streams from a still-pending outer blur.
-export async function verifyNestedInterrupts(page) {
+export async function verifyNestedInterrupts(page: Page) {
   for (const which of ['stop', 'partial', 'throwCancel', 'throwDestroy']) {
     const trace = await page.evaluate((which) => {
       const { gestures, send } = window
-      const calls = []
+      const calls: ([number, string] | string)[] = []
       const a = document.createElement('div')
       const b = document.createElement('div')
       document.body.append(a, b)
@@ -318,6 +331,7 @@ export async function verifyNestedInterrupts(page) {
               if (which === 'throwDestroy') two.destroy()
               else two.cancel('manual')
             } catch (err) {
+              if (!(err instanceof Error)) throw err
               calls.push(err.message)
             }
           }
@@ -360,16 +374,16 @@ export async function verifyNestedInterrupts(page) {
 
 // A host can retain input events for its own debugging. Those events target
 // document.body, so they must not pin the detached elements we pressed.
-export async function verifyRetainedEvents(page, cdp) {
+export async function verifyRetainedEvents(page: Page, cdp: CDPSession) {
   await page.evaluate(() => {
     const { gestures } = window
-    const kept = []
+    const kept: PointerEvent[] = []
     const idle = gestures(document.createElement('div'))
     window.exerciseRetention = (n) => {
       for (let i = 0; i < n; i++) {
         const el = document.createElement('article')
         const b = gestures(el, { recognizers: ['multi'] })
-        const pointer = (type, x) =>
+        const pointer = (type: string, x: number) =>
           new PointerEvent(type, { pointerType: 'touch', pointerId: 9, clientX: x, bubbles: true })
         el.dispatchEvent(pointer('pointerdown', 10))
         const move = pointer('pointermove', 30)
@@ -383,8 +397,8 @@ export async function verifyRetainedEvents(page, cdp) {
     window.finishRetention = () => {
       idle.destroy()
       kept.length = 0
-      delete window.exerciseRetention
-      delete window.finishRetention
+      Reflect.deleteProperty(window, 'exerciseRetention')
+      Reflect.deleteProperty(window, 'finishRetention')
     }
   })
   const sample = async () => {
@@ -399,13 +413,13 @@ export async function verifyRetainedEvents(page, cdp) {
   assert.ok(after.jsEventListeners <= before.jsEventListeners)
 }
 
-export async function verifyImmediateRelease(page) {
-  for (const cause of ['up', 'cancel', 'blur', 'loss']) {
+export async function verifyImmediateRelease(page: Page) {
+  for (const cause of ['up', 'cancel', 'blur', 'loss'] as const) {
     const trace = await page.evaluate((cause) => {
       const { gestures, send } = window
       const a = document.createElement('div')
       const b = cause === 'loss' ? a : document.createElement('div')
-      const calls = []
+      const calls: PositionTrace = []
       let restarted = false
       const one = gestures(a, {
         recognizers: ['multi'],
@@ -448,12 +462,12 @@ export async function verifyImmediateRelease(page) {
   }
 }
 
-export async function verifyUnrelatedContact(page) {
+export async function verifyUnrelatedContact(page: Page) {
   for (const cause of ['cancel', 'up', 'loss']) {
     const calls = await page.evaluate((cause) => {
       const { gestures, send } = window
       const el = document.createElement('div')
-      const calls = []
+      const calls: PositionTrace = []
       const one = gestures(el, {
         accept: (e) => e.pointerId === 1,
         recognizers: ['multi'],
@@ -490,7 +504,7 @@ export async function verifyUnrelatedContact(page) {
   }
 }
 
-export async function verifyNativeRelease(page) {
+export async function verifyNativeRelease(page: Page) {
   // The browser automatically reports loss of the old hardware capture after
   // pointerup. That notification must not cancel a script's replacement press.
   await page.evaluate(() => {
@@ -501,9 +515,9 @@ export async function verifyNativeRelease(page) {
     inner.style.height = '100%'
     outer.append(inner)
     document.body.append(outer)
-    const calls = []
-    let id
-    const send = (type, x) =>
+    const calls: PositionTrace = []
+    let id: number
+    const send = (type: string, x: number) =>
       inner.dispatchEvent(
         new PointerEvent(`pointer${type}`, {
           bubbles: true,
@@ -552,15 +566,15 @@ export async function verifyNativeRelease(page) {
 
 // A forwarded press can acquire an actual capture. Its own hardware loss must
 // remain actionable even though the original press was created in JavaScript.
-export async function verifyForwardedCapture(page) {
+export async function verifyForwardedCapture(page: Page) {
   await page.evaluate(() => {
     const { gestures } = window
     const a = document.createElement('div')
     const b = document.createElement('div')
     a.style.cssText = 'position:fixed;inset:0;z-index:1000'
     document.body.append(a, b)
-    const trace = []
-    let id
+    const trace: string[] = []
+    let id: number
     a.addEventListener('pointerdown', (e) => {
       id = e.pointerId
       b.dispatchEvent(
@@ -597,12 +611,12 @@ export async function verifyForwardedCapture(page) {
   ])
 }
 
-export async function verifyStoppedRelease(page) {
+export async function verifyStoppedRelease(page: Page) {
   const calls = await page.evaluate(() => {
     const { gestures, send } = window
     const a = document.createElement('div')
     const b = document.createElement('div')
-    const calls = []
+    const calls: PositionTrace = []
     const up = new PointerEvent('pointerup', {
       pointerId: 501,
       pointerType: 'touch',
@@ -643,12 +657,12 @@ export async function verifyStoppedRelease(page) {
 
 // A window capture handler runs before the document observes the change. A
 // document bubble handler may run after that snapshot but before the callbacks.
-export async function verifyVisibility(page) {
+export async function verifyVisibility(page: Page) {
   for (const phase of ['window', 'document', 'active', 'blocked']) {
     const result = await page.evaluate((phase) => {
       const { gestures, send } = window
       const el = document.createElement('div')
-      const trace = []
+      const trace: [number, number | string][] = []
       const early = phase === 'window' ? window : document
       early.addEventListener(
         'visibilitychange',
@@ -672,7 +686,7 @@ export async function verifyVisibility(page) {
       try {
         document.dispatchEvent(new Event('visibilitychange'))
       } finally {
-        delete document.hidden
+        Reflect.deleteProperty(document, 'hidden')
       }
       send(document.body, 'move', 90, 2)
       send(document.body, 'up', 100, 2)
@@ -680,7 +694,7 @@ export async function verifyVisibility(page) {
       for (const binding of bindings) binding.destroy()
       return trace
     }, phase)
-    const sequence = (value) => Array.from({ length: 8 }, (_, i) => [i, value])
+    const sequence = (value: number | string) => Array.from({ length: 8 }, (_, i) => [i, value])
     assert.deepEqual(
       result,
       phase === 'blocked'

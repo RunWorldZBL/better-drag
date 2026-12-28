@@ -105,4 +105,4 @@ For `const list = bindColumn(column)`, release the binding with `list.destroy()`
 
 ## Reproduce
 
-Run `node --test tests/dnd-model.test.ts` and `node tools/test-dnd.mjs` with the repository Node version. Chrome tests use pointer and keyboard input, CDP touch and pen emulation, a local test file and a recycling window. Physical devices, OS file managers and other browser engines need separate checks.
+Run `node --test tests/dnd-model.test.ts` and `node tools/test-dnd.ts` with the repository Node version. Chrome tests use pointer and keyboard input, CDP touch and pen emulation, a local test file and a recycling window. Physical devices, OS file managers and other browser engines need separate checks.

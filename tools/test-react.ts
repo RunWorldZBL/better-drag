@@ -3,6 +3,11 @@ import { test } from 'node:test'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 
+// Globals installed by tests/react/app.tsx in the Playwright page.
+declare const framesLog: { renders: number; log: string[] }
+declare function show(label: string): void
+declare function unmount(): void
+
 test('React strict mode, render count, prop updates during drag, primitive, and unmount', async (t) => {
   const server = await createServer({
     configFile: false,
@@ -15,12 +20,14 @@ test('React strict mode, render count, prop updates during drag, primitive, and 
   const browser = await chromium.launch({ channel: 'chrome', headless: true })
   t.after(() => browser.close())
   const page = await browser.newPage()
-  const errors = []
+  const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (msg) => {
     if (msg.type() === 'error') errors.push(msg.text())
   })
-  await page.goto(new URL('tests/react/', server.resolvedUrls.local[0]).href)
+  const url = server.resolvedUrls?.local[0]
+  assert.ok(url, 'Vite must serve the React fixture locally')
+  await page.goto(new URL('tests/react/', url).href)
   await page.waitForSelector('#draggable', { timeout: 3000 })
   await page.locator('#primitive').focus()
   await page.keyboard.press('ArrowDown')
