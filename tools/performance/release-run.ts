@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import { type Browser, chromium } from 'playwright-core'
-import { verifyWorkload } from './archive.ts'
+import { verifyArchivedWorkload } from './archive.ts'
 import { checkRelease } from './budgets.ts'
 import {
   type Bindings,
@@ -194,8 +194,13 @@ function verifySamples(report: ReleaseReport, sources: Sources) {
     }
 }
 
-export async function verifyReleases(report: ReleaseReport, sources: Sources) {
-  await verifyWorkload(report.workloadSha256, releaseFiles)
+export async function verifyReleases(
+  report: ReleaseReport,
+  sources: Sources,
+  runner: 'archive' | 'current' = 'archive',
+) {
+  if (runner === 'archive') verifyArchivedWorkload(report.workloadSha256, releaseFiles)
+  else assert.equal(report.workloadSha256, await fingerprint(releaseFiles))
   verifySamples(report, sources)
   for (const result of report.results) checkRelease(result)
 }

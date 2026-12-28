@@ -89,7 +89,7 @@
 
 ## 怎样复跑
 
-在仓库根目录使用项目指定的 Node 和已安装的开发依赖。Chrome 默认使用本地稳定版，也可通过 CHROME_PATH 指定可执行文件。可选的 Firefox 和 WebKit 用 Playwright 匹配的浏览器构建。下面的安装命令仅下载到测试子目录，不修改系统浏览器。也可以通过 PLAYWRIGHT_BROWSERS_PATH 使用已有缓存。
+完整测量会覆盖工作树中的 `reports/performance.json`。请先按[复验与更新](performance-gates.md#复验与更新)准备独立工作树，在该目录运行下列命令。只复核已有报告可直接运行最后一行。Chrome 默认使用本地稳定版，也可通过 CHROME_PATH 指定可执行文件。可选的 Firefox 和 WebKit 用 Playwright 匹配的浏览器构建。下面的安装命令仅下载到测试子目录，不修改系统浏览器。也可以通过 PLAYWRIGHT_BROWSERS_PATH 使用已有缓存。
 
 ```sh
 PLAYWRIGHT_BROWSERS_PATH="$PWD/tests/performance/node_modules/.cache/browsers" \

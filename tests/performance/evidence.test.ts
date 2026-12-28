@@ -240,3 +240,13 @@ test('only the verified dev.4 build can supply measurements for 1.0.0', async ()
     )
   }
 })
+
+test('a current runner fingerprint cannot be substituted into the published display data', async () => {
+  const { verifyPanels } = await import('../../tools/performance/evidence.ts')
+  const { panelFiles } = await import('../../tools/performance/panel-run.ts')
+  const { fingerprint } = await import('../../tools/performance/runtime.ts')
+  const panels = read('display')
+  const current = await fingerprint(panelFiles)
+  for (const panel of panels) panel.workloadSha256 = current
+  await assert.rejects(verifyPanels(panels, read('scale').sources), /workload digest/i)
+})

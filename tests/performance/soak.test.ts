@@ -21,27 +21,33 @@ test('quick soak exercises real input, both adapters, forced GC and final dispos
     timeout: 45000,
   })
   const report: SoakReport = JSON.parse(stdout)
-  await verifySoak(report, false)
+  await verifySoak(report, 'quick')
   await assert.rejects(
-    () => verifySoak({ ...report, sourceDigest: '0'.repeat(64) }, false),
+    () => verifySoak({ ...report, sourceDigest: '0'.repeat(64) }, 'quick'),
     /Workload changed/,
   )
   if (existsSync('reports/soak.json')) {
-    const { sourceDigest } = await fullReport()
-    if (sourceDigest !== report.sourceDigest)
-      await assert.rejects(verifySoak({ ...report, sourceDigest }, false), /Workload changed/)
+    const stored = await fullReport()
+    const { sourceDigest } = stored
+    if (sourceDigest !== report.sourceDigest) {
+      await assert.rejects(verifySoak({ ...report, sourceDigest }, 'quick'), /Workload changed/)
+      await assert.rejects(
+        verifySoak({ ...stored, sourceDigest: report.sourceDigest }, 'archive'),
+        /Workload changed/,
+      )
+    }
   }
 })
 
 if (existsSync('reports/soak.json') || process.env.CHECK_SOAK_REPORT === '1') {
   test('full evidence spans two hours on a single Chrome page', async () =>
-    verifySoak(await fullReport(), true))
+    verifySoak(await fullReport(), 'full'))
 
   test('soak timing agrees with cycle deadlines, maximum start gap and both clocks', async () => {
     const report = await fullReport()
     const delayed = structuredClone(report)
     sample(delayed, 1).elapsedMs += 200
-    await verifySoak(delayed, true)
+    await verifySoak(delayed, 'full')
     const changes: ((p: SoakReport) => void)[] = [
       (p) => (p.maxGapMs = 1),
       (p) => (sample(p, 1).elapsedMs = 599999),
@@ -64,13 +70,13 @@ if (existsSync('reports/soak.json') || process.env.CHECK_SOAK_REPORT === '1') {
     for (const change of changes) {
       const copy = structuredClone(report)
       change(copy)
-      await assert.rejects(verifySoak(copy, true), change.toString())
+      await assert.rejects(verifySoak(copy, 'full'), change.toString())
     }
   })
 
   test('stored soak evidence rejects a stopped clock, a different bundle and self-reported heap failure', async () => {
     const report = await fullReport()
-    await verifySoak(report, true)
+    await verifySoak(report, 'full')
     const changes: ((p: SoakReport) => void)[] = [
       (p) => (p.maxGapMs = 0),
       (p) => (p.sourceDigest = '0'.repeat(64)),
@@ -87,7 +93,7 @@ if (existsSync('reports/soak.json') || process.env.CHECK_SOAK_REPORT === '1') {
     for (const change of changes) {
       const copy = structuredClone(report)
       change(copy)
-      await assert.rejects(verifySoak(copy, true))
+      await assert.rejects(verifySoak(copy, 'full'))
     }
   })
 }

@@ -6,6 +6,7 @@ import type { Browser, Page } from 'playwright-core'
 import { build } from 'vite'
 import { createDragSession } from '../packages/core/src/index.ts'
 import { sourceDigest } from './measurement.ts'
+import type { BenchmarkReport } from './performance/budgets.ts'
 
 type Scenario = 'blank' | 'native' | 'drag' | 'many' | 'react'
 type FrameScenario = 'blank' | 'native' | 'drag'
@@ -253,11 +254,7 @@ async function memoryRun(browser: Browser) {
   }
 }
 
-type EngineResult =
-  | ({ engine: string; version: string } & Awaited<ReturnType<typeof compatibility>>)
-  | { engine: string; status: 'not installed' }
-const engines: EngineResult[] = []
-const report = {
+const report: Omit<BenchmarkReport, 'chrome' | 'budgets'> = {
   mode: quick ? 'quick' : 'full',
   recordedAt: new Date().toISOString(),
   sourceDigest: digest,
@@ -270,9 +267,9 @@ const report = {
     viewport: [900, 600],
   },
   simulated: [60, 120].map(simulate),
-  compatibility: engines,
+  compatibility: [],
 }
-async function runChrome() {
+async function runChrome(): Promise<BenchmarkReport['chrome']> {
   const browser = await chromium.launch(
     process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' },
   )
@@ -353,7 +350,7 @@ const budgets = {
   nodes: memory.nodeDelta <= 0,
   react: react.additionalRenders === 0 && react.updates > 0,
 }
-const json = JSON.stringify({ ...report, chrome, budgets }, null, 2)
+const json = JSON.stringify({ ...report, chrome, budgets } satisfies BenchmarkReport, null, 2)
 console.log(json)
 if (!quick) {
   await mkdir('reports', { recursive: true })

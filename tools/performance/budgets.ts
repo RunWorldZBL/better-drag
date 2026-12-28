@@ -65,6 +65,18 @@ export type BaselineReport = {
   budgets: Record<string, boolean>
 }
 
+// A local run may lack optional browsers. The release baseline above requires
+// all three engine observations and the complete ordered sample sets.
+export type BenchmarkReport = Omit<BaselineReport, 'simulated' | 'compatibility' | 'chrome'> & {
+  simulated: Simulation[]
+  compatibility: (Compatibility | { engine: string; status: 'not installed' })[]
+  chrome: Omit<BaselineReport['chrome'], 'frames' | 'bursts' | 'mouse'> & {
+    frames: Frame[]
+    bursts: Burst[]
+    mouse: Observation[]
+  }
+}
+
 const within = (x: number, max: number) => Number.isFinite(x) && x >= 0 && x <= max
 
 export function timestamp(value: string) {

@@ -145,7 +145,8 @@ function verifySchedule(report: SoakReport, full: boolean) {
   return { first, last }
 }
 
-export async function verifySoak(report: SoakReport, full: boolean) {
+export async function verifySoak(report: SoakReport, mode: 'quick' | 'full' | 'archive') {
+  const full = mode !== 'quick'
   assert.equal(report.mode, full ? 'full' : 'quick')
   assert.equal(report.completed, true)
   assert.equal(report.environment.headless, true)
@@ -154,8 +155,11 @@ export async function verifySoak(report: SoakReport, full: boolean) {
   assert.doesNotMatch(JSON.stringify(report), /file:\/\/|\/Users\/|[A-Za-z]:\\\\/)
   assert.match(report.sourceDigest, /^[a-f0-9]{64}$/)
   assert.equal(report.sourcesStable, true)
-  let expected = await workloadDigest('tools/soak.ts')
-  if (full && report.sourceDigest !== expected) expected = await workloadDigest('tools/soak.mjs')
+  // The standalone full check can inspect either a new local run or the stored two-hour
+  // report. Release validation always requests the original workload explicitly.
+  let expected = await workloadDigest(mode === 'archive' ? 'tools/soak.mjs' : 'tools/soak.ts')
+  if (mode === 'full' && report.sourceDigest !== expected)
+    expected = await workloadDigest('tools/soak.mjs')
   assert.equal(report.sourceDigest, expected, 'Workload changed. Re-run tools/soak.ts.')
   const { first: initial, last: final } = verifySchedule(report, full)
   assert.equal(report.interrupted, report.cycles / 2)
