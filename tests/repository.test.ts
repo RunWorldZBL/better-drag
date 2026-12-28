@@ -125,6 +125,15 @@ test('each triage role maps to the same GitHub label', () => {
   }
 })
 
+test('the repository opens in Simplified Chinese and links both README languages', () => {
+  const chinese = read('README.md')
+  assert.ok(chinese.includes('## 快速开始'), 'Expected a Chinese quick start on the homepage')
+  assert.ok(chinese.includes('href="README.en.md">English</a>'))
+  const english = read('README.en.md')
+  assert.ok(english.includes('## Quick start'))
+  assert.ok(english.includes('href="README.md">简体中文</a>'))
+})
+
 test('relative links in project Markdown resolve on disk', () => {
   const pages = globSync(['**/*.md', '.github/**/*.md'], {
     cwd: root,

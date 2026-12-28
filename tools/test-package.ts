@@ -92,7 +92,7 @@ if(typeof document!=='undefined')drag('.box', options)
     ])
   const docs = [
     'README.md',
-    'README.zh-CN.md',
+    'README.en.md',
     'docs/web.md',
     'docs/tools.md',
     'docs/dnd.md',

@@ -1,59 +1,59 @@
-[![Better Drag · Pick it up. Make it fly.](docs/brand/readme.png)](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/)
+[![Better Drag · 按下，甩开。让界面飞起来。](docs/brand/readme-zh.png)](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/)
 
 <p align="center">
-  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/examples/">🚀 <strong>Play live</strong></a> &nbsp; · &nbsp;
-  <a href="#quick-start">Quick start</a> &nbsp; · &nbsp;
-  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/api/">API reference</a> &nbsp; · &nbsp;
-  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/performance/">Benchmarks</a> &nbsp; · &nbsp;
-  <a href="README.zh-CN.md">简体中文</a>
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/examples/">🚀 <strong>在线试玩</strong></a> &nbsp; · &nbsp;
+  <a href="#快速开始">快速开始</a> &nbsp; · &nbsp;
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/api/">API 参考</a> &nbsp; · &nbsp;
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/performance/">性能实测</a> &nbsp; · &nbsp;
+  <a href="README.en.md">English</a>
 </p>
 
-**Your interface just learned to fly.** Fling a tile across the screen. Catch it in midair. Then try pinching and twisting a poster. You decide how things glide, where they snap, and what happens when you let go.
+**谁说网页里的东西就得乖乖待在原地？** 把方块一把甩出去，趁它还在滑行，半路截住。换到海报，双指一捏、一转，缩放和角度就跟着手指走。
 
-Better Drag is a headless TypeScript library for Web, React and React Native. Start with `drag(tile)`. The core weighs **5,310 B gzipped**, with **zero runtime dependencies** and **zero telemetry**. [MIT licensed](LICENSE).
+Better Drag 是一套无样式的 TypeScript 拖拽与手势库。写下 `drag(tile)` 就能开拖。**核心仅 5,310 B gzip，零运行时依赖，零遥测**。支持 Web、React 和 React Native，采用 [MIT 许可](LICENSE)。
 
-[![Inertia, grid snapping, and two-finger transforms. Open the live demos.](docs/brand/showcase.gif)](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/examples/)
+[![惯性滑行、网格吸附、双指缩放与旋转。点击试玩。](docs/brand/showcase-zh.gif)](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/examples/)
 
 <p align="center">
-  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/inertia/">01　Inertia</a> &nbsp; · &nbsp;
-  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/snap/">02　Snap to grid</a> &nbsp; · &nbsp;
-  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/transform/">03　Pinch &amp; rotate</a>
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/inertia/">01　惯性滑行</a> &nbsp; · &nbsp;
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/snap/">02　网格吸附</a> &nbsp; · &nbsp;
+  <a href="https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/transform/">03　双指变换</a>
 </p>
 
-## 10,000 handles. One flick. Just 0.2 ms at P95.
+## 一万个把手，一次松手，P95 仅 0.2 毫秒
 
-[![10,000 bindings, one active. Release P95 fell from 11.1 ms to 0.2 ms.](docs/brand/release.png)](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/performance/#compare)
+[![一万个绑定中仅一个活动，松手 P95 从 11.1 ms 降至 0.2 ms。](docs/brand/release-zh.png)](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/performance/#compare)
 
-**1.0.0 ships the dev.4 runtime.** For this dev.3 to dev.4 comparison, we bound 10,000 pan gestures on the same Mac in Chrome 159, then dragged one target at a time. Across 80 releases per version, P95 synchronous `pointerup` processing fell from **11.1 ms to 0.2 ms**. That's **98.2% less time**. A single binding stayed at 0.2 ms. Timing ends at event bubbling and excludes queueing, momentum and display latency.
+**1.0.0 沿用 dev.4 的运行时。** 以下比较 dev.3 和 dev.4。在同一台 Mac 的 Chrome 159 中，页面绑定 10,000 个平移手势，每次只拖一个。每版测了 80 次松手，`pointerup` 同步处理的 P95 从 **11.1 ms 降至 0.2 ms**，耗时减少 **98.2%**。单个绑定两版均为 0.2 ms。这里计到事件冒泡结束，排队、后续惯性和屏幕显示另计。
 
-[Explore the numbers](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/performance/#compare) · [Full results and trade-offs](docs/performance.md) · [Raw release samples](reports/release-cost.json)
+[切换规模和百分位](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/performance/#compare) · [看完整报告和取舍](docs/performance.md) · [复算原始样本](reports/release-cost.json)
 
-## Quick start
+## 快速开始
 
-**Try the same gesture in two projects.** [TypeScript](https://github.com/RunWorldZBL/better-drag/tree/main/examples/starters/typescript) · [React](https://github.com/RunWorldZBL/better-drag/tree/main/examples/starters/react) · [Download the starter ZIPs](https://github.com/RunWorldZBL/better-drag/releases/tag/v1.0.0)
+**用两套起步项目对比同一条手势。** [TypeScript](https://github.com/RunWorldZBL/better-drag/tree/main/examples/starters/typescript) · [React](https://github.com/RunWorldZBL/better-drag/tree/main/examples/starters/react) · [下载完整起步项目](https://github.com/RunWorldZBL/better-drag/releases/tag/v1.0.0)
 
-Pull the panel up to its limit. Should the list keep moving? Try [one continuous drag](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/nested/?distance=90&handoff=continuous) or [a second press](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/nested/?distance=90&handoff=discrete).
+把面板拖到顶，列表要不要接着动？对比[连续交接](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/nested/?distance=90&handoff=continuous)和[松手再拖](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/nested/?distance=90&handoff=discrete)。
 
 ```sh
 npm install better-drag
 ```
 
-[npm 1.0.0](https://www.npmjs.com/package/better-drag/v/1.0.0) · For offline use, run `npm pack better-drag@1.0.0` while online, copy the archive into your app, then run `npm install ./better-drag-1.0.0.tgz`.
+[npm 1.0.0](https://www.npmjs.com/package/better-drag/v/1.0.0) · 需要离线安装时，在联网环境运行 `npm pack better-drag@1.0.0`，将压缩包复制到应用目录，再运行 `npm install ./better-drag-1.0.0.tgz`。
 
 ```ts
 import { drag } from 'better-drag'
 
 const tile = document.createElement('button')
-tile.textContent = 'Move me'
+tile.textContent = '拖动我'
 document.body.append(tile)
 const control = drag(tile)
 
-// Call control.destroy() before removing the element.
+// 移除元素前调用 control.destroy()
 ```
 
-Drag in any direction, including diagonally. Release to stop. Arrow keys move a focused item, Shift takes larger steps, and Escape cancels. A small movement before activation still allows a click. A full drag back to the starting point suppresses the click.
+默认支持横向、纵向、斜向和任意转向，松手即停。聚焦后可以用方向键移动，按住 Shift 加大步长，Escape 取消。轻微移动仍可点击。激活拖动后即使回到原点，也会抑制随后的点击。
 
-### Give it momentum
+### 给它一点物理感
 
 ```ts
 control.updateOptions({
@@ -67,9 +67,9 @@ control.updateOptions({
 })
 ```
 
-Use `onRelease` for the end of direct input and `onSettled` for the final position. A cancellation has its own reason and policy. To coordinate a panel and list, explicitly choose continuous transfer or a fresh press with `handoff.mode`. See [Web and React](docs/web.md).
+用 `onRelease` 响应松手，用 `onSettled` 收取最终位置。取消事件单独给出原因，恢复策略可改。面板和列表之间可以显式开启连续交接，也可以用 `handoff.mode` 要求用户松开再拖。详见 [Web 与 React 接入](docs/web.md)。
 
-## Make a long list easy to scroll
+## 长列表里同时保留滑动和拖动
 
 ```ts
 import { sortable } from 'better-drag/dnd'
@@ -79,46 +79,46 @@ export function bindTasks(list: HTMLElement) {
 }
 ```
 
-Put a `.grip` inside each sortable row. On touch screens, drag the grip to reorder and swipe the row text to scroll. Keyboard and mouse users can still move the row. [Touch options and keyboard controls](docs/dnd.md)
+在每一行放置一个 `.grip`。手指在文字上滑动可以滚动列表，按住把手才会排序。鼠标和键盘仍能操作整行。详见[排序和投放](docs/dnd.md)。
 
-The optional preview queue can flush a single control on release while other controls retain their delays. See the [preview examples](docs/tools.md) and [changes](docs/changes.md).
+可选的预览队列支持松手时只放行当前控件的任务，其他控件保留自己的等待时间。见[异步示例](docs/tools.md)与[变更记录](docs/changes.md)。
 
-## See how far a drag can go
+## 还想玩得更野一点？
 
-| Playground | Try this |
+| 试试这个 | 你可以亲手验证 |
 | --- | --- |
-| [Nested panel](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/nested/) | Pull the panel to its limit. Pass the remaining travel to the list, or require another press. |
-| [Multi-select board](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/board/?gripOnly=true&capacity=6) | Select three cards, then drag a six-dot handle to move the whole group. |
-| [Photo controls](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/photo/) | Drag the spot of light, then slide the rulers to change exposure and warmth. |
-| [Virtual list](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/virtual/) | Render a small window of rows while targeting positions in the whole list. |
-| [Async preview](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/preview/?compareKeys=true&flushOnRelease=true&debounce=500&latency=120) | Let go of the slider. Preview A starts immediately while B waits for the debounce timer. |
+| [接力滚动](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/nested/) | 面板到顶就把剩余位移交给列表，或者松手后再拖第二段。 |
+| [跨列看板](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/board/?gripOnly=true&capacity=6) | 勾选三张卡，拖动六点把手，一次把它们送进另一列。 |
+| [照片编辑](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/photo/) | 拖动照片上的光斑，再滑动两把标尺，分别调整曝光和色温。 |
+| [虚拟列表](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/virtual/) | 让屏幕只画出一小段列表，拖动时位置仍按整个列表计算。 |
+| [异步预览](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/preview/?compareKeys=true&flushOnRelease=true&debounce=500&latency=120) | 松开滑块，A 立即开始处理，B 继续等待防抖计时结束。 |
 
-**[All 27 interactive examples →](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/examples/)**　Tune a gesture on your phone, check the curves and copy the code.
+**[全部 27 个交互示例 →](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/examples/)**　用手机试手感，改参数，看曲线，把喜欢的那一版代码带走。
 
 <details>
-<summary><strong>Choose from 12 entry points</strong></summary>
+<summary><strong>按需导入 · 12 个入口，一张表看懂</strong></summary>
 
-| Import | Use it for |
+| 导入路径 | 用途 |
 | --- | --- |
-| `better-drag` | Web bindings plus the portable drag core |
-| `better-drag/core` | Sessions, velocity, geometry, motion presets, constraints |
-| `better-drag/web` | Element or group bindings, live selectors, handoff and plugins |
-| `better-drag/react` | `useDrag` and an unstyled `Draggable` |
-| `better-drag/react-native` | Native responders, hooks and components for [iOS and Android](docs/native.md) |
-| `better-drag/gestures` | [Recognition, composition, transforms, resizing and alignment](docs/gestures.md) |
-| `better-drag/dnd` | [Lists, grids, trees, virtual lists, drop zones and file input](docs/dnd.md) |
-| `better-drag/gestures/model`, `better-drag/dnd/model` | Portable algorithms without browser bindings |
-| `better-drag/async` | Cancelable work and latest-result previews |
-| `better-drag/devtools` | Local observation, command recording and deterministic replay |
-| `better-drag/full` | All non-framework entries for the browser |
+| `better-drag` | Web 绑定和通用拖动核心 |
+| `better-drag/core` | 会话、速度、几何、物理预设、约束 |
+| `better-drag/web` | 单元素、批量与动态绑定、交接、插件 |
+| `better-drag/react` | `useDrag` 和无样式组件 `Draggable` |
+| `better-drag/react-native` | [iOS 与 Android 接入](docs/native.md)、触点适配、钩子和组件 |
+| `better-drag/gestures` | [手势识别与组合、变换、尺寸和对齐](docs/gestures.md) |
+| `better-drag/dnd` | [列表、网格、树、虚拟列表、投放区和文件](docs/dnd.md) |
+| `better-drag/gestures/model`、`better-drag/dnd/model` | 不带浏览器绑定的算法 |
+| `better-drag/async` | 任务取消、限制并发、仅应用最新预览 |
+| `better-drag/devtools` | 本地观察、录制和回放 |
+| `better-drag/full` | 浏览器全量入口，框架适配单独导入 |
 
-The React and React Native adapters use optional peer dependencies. A web-only consumer does not install either framework. The package includes ESM, declarations and standalone browser builds. Copy `dist/better-drag.min.js` or `dist/better-drag.full.min.js` to your own assets or a versioned CDN location. Both expose `BetterDrag`. For ES module scripts use the matching `.esm.js` file.
+React 与 React Native 是各自适配器的可选同级依赖。普通 Web 项目无需安装它们。包内含 ESM、类型声明和浏览器脚本。可把 `dist/better-drag.min.js` 或 `dist/better-drag.full.min.js` 托管到自己的静态目录或带版本号的 CDN 路径，脚本导出全局 `BetterDrag`。ES 模块脚本使用对应的 `.esm.js` 文件。
 
 </details>
 
-## Build and verify
+## 构建与验证
 
-Use Node.js 24.21.0, pnpm 10.33.1 and Chrome. See [Environment](docs/environment.md) for setup and [Release checks](docs/integration.md) for the two repositories.
+使用 Node.js 24.21.0、pnpm 10.33.1 和 Chrome。参阅[本地环境](docs/environment.md)与[两仓交付](docs/integration.md)。
 
 ```sh
 ./tools/dev install --frozen-lockfile
@@ -126,12 +126,12 @@ Use Node.js 24.21.0, pnpm 10.33.1 and Chrome. See [Environment](docs/environment
 ./tools/dev check:all
 ```
 
-The archive, entry sizes and SHA-256 are in `.artifacts/`. This checks types, models, browser input, gestures, sorting, a clean npm consumer and tree shaking. Native projects, multi-engine benchmarks and the [two-hour memory test](tests/performance/soak.md) run separately. Simulated touch and clock samples cannot establish physical device performance.
+`.artifacts/` 包含开发安装包、各入口体积、提交号和 SHA-256。检查涵盖类型、算法、浏览器输入、手势、拖放、空白项目安装和按需打包。原生工程、多引擎基准和[两小时驻留测试](tests/performance/soak.md)单独运行。触摸模拟及逻辑采样无法代替真机验证。
 
-## Community
+## 参与社区
 
-[Ask a question](https://github.com/RunWorldZBL/better-drag/discussions/categories/q-a) · [Report a bug](https://github.com/RunWorldZBL/better-drag/issues/new?template=bug.yml) · [Submit a project](https://github.com/RunWorldZBL/better-drag/issues/new?template=showcase.yml) · [Contributing](https://github.com/RunWorldZBL/better-drag/blob/main/CONTRIBUTING.md)
+[提问](https://github.com/RunWorldZBL/better-drag/discussions/categories/q-a) · [报告问题](https://github.com/RunWorldZBL/better-drag/issues/new?template=bug.yml) · [推荐作品](https://github.com/RunWorldZBL/better-drag/issues/new?template=showcase.yml) · [贡献指南](https://github.com/RunWorldZBL/better-drag/blob/main/CONTRIBUTING.zh-CN.md)
 
-Read the [glossary](GLOSSARY.md), [architecture](docs/architecture.md) and [workflow](docs/agents/workflow.md) before contributing. Track work in [GitHub Issues](https://github.com/RunWorldZBL/better-drag/issues).
+贡献前请读[词汇表](GLOSSARY.md)、[架构](docs/architecture.md)和[工作流](docs/agents/workflow.md)。在[本仓 Issues](https://github.com/RunWorldZBL/better-drag/issues)跟踪工作。
 
-[Changelog](docs/changes.md) · [Design decisions](docs/project/README.md) · [Acceptance tracker](docs/project/traceability.md) · [Docs source](https://github.com/RunWorldZBL/better-drag-docs) · [MIT](LICENSE)
+[发布记录](docs/changes.md) · [产品决定](docs/project/README.md) · [验收索引](docs/project/traceability.md) · [官网源码](https://github.com/RunWorldZBL/better-drag-docs) · [MIT](LICENSE)
