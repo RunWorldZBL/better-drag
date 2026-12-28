@@ -16,7 +16,6 @@
     "tests/comparisons/interact.ts"
   ],
   "compilerOptions": {
-    "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "paths": {
       "subject/*": ["./packages/*"]
     }

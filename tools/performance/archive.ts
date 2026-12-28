@@ -1,6 +1,8 @@
+import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { fingerprint } from './runtime.ts'
 
 // dev.4 supplied the measurements promoted to 1.0.0. Read its runner bytes
 // without executing them. SDK, fixture and lockfile inputs still come from disk.
@@ -26,4 +28,14 @@ export function archivedComparisonDigest() {
   for (const path of files.sort())
     hash.update(path).update('\0').update(archivedInput(path)).update('\0')
   return hash.digest('hex')
+}
+
+export async function verifyWorkload(actual: string, files: readonly string[]) {
+  if (actual === (await fingerprint(files))) return
+  const hash = createHash('sha256')
+  for (const name of files.map((file) => file.replace(/\.ts$/, '.mjs')).sort()) {
+    const bytes = archivedInput(name)
+    hash.update(JSON.stringify([name, bytes.length])).update(bytes)
+  }
+  assert.equal(actual, hash.digest('hex'), 'Unrecognized workload digest')
 }

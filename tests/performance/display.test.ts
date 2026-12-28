@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cadence } from '../../tools/performance/display.mjs'
+import { cadence } from '../../tools/performance/display.ts'
 
 test('a selected refresh rate alone cannot establish high-refresh rendering', () => {
-  const locked = Array(180).fill(16.667)
+  const locked = Array<number>(180).fill(16.667)
   const result = cadence(locked, 120)
   assert.equal(result.hz, 60)
   assert.equal(result.late, 180)
   assert.equal(result.matched, false)
-  const real = Array(180).fill(8.333)
+  const real = Array<number>(180).fill(8.333)
   real[47] = 16.667
   const measured = cadence(real, 120)
   assert.equal(measured.late, 1)
@@ -18,14 +18,14 @@ test('a selected refresh rate alone cannot establish high-refresh rendering', ()
 })
 
 test('screen probe requires the full window on the primary display throughout the run', async () => {
-  const { validateScreen } = await import('../../tools/performance/display.mjs')
+  const { validateScreen } = await import('../../tools/performance/display.ts')
   const native = {
     modeHz: 120,
     width: 2560,
     height: 1440,
     pixelsWide: 2560,
     pixelsHigh: 1440,
-    intervalsMs: Array(180).fill(8.333),
+    intervalsMs: Array<number>(180).fill(8.333),
   }
   const window = {
     x: 72,
@@ -48,17 +48,17 @@ test('screen probe requires the full window on the primary display throughout th
     assert.throws(() => validateScreen(120, native, { ...window, ...changes }))
   assert.throws(() => validateScreen(60, native, window))
   assert.throws(() =>
-    validateScreen(120, { ...native, intervalsMs: Array(180).fill(16.667) }, window),
+    validateScreen(120, { ...native, intervalsMs: Array<number>(180).fill(16.667) }, window),
   )
 })
 
 test('panel evidence distinguishes actual callbacks from the separate automated mouse pass', async () => {
-  const { analyzePanel } = await import('../../tools/performance/display.mjs')
+  const { analyzePanel } = await import('../../tools/performance/display.ts')
   const trace = {
-    intervalsMs: Array(120).fill(8.333),
+    intervalsMs: Array<number>(120).fill(8.333),
     steps: 60,
-    work: Array(60).fill(0.1),
-    age: Array(60).fill(8),
+    work: Array<number>(60).fill(0.1),
+    age: Array<number>(60).fill(8),
     endpoint: 240,
     releases: [100, 240],
     cancelled: 0,
@@ -84,7 +84,7 @@ test('panel evidence distinguishes actual callbacks from the separate automated 
 })
 
 test('a headless dry run checks every panel workload without qualifying a physical display', async () => {
-  const { dryRun } = await import('../../tools/performance/panel-run.mjs')
+  const { dryRun } = await import('../../tools/performance/panel-run.ts')
   const rows = await dryRun()
   assert.deepEqual(
     rows.map((r) => r.task),

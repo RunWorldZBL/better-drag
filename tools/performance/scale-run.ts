@@ -1,20 +1,49 @@
 import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
-import { chromium } from 'playwright-core'
-import { mount } from '../../tests/performance/scale-page.mjs'
-import { bundle, fingerprint, runtimeInfo } from './runtime.mjs'
-import { cases, path, summarize, validateTrial } from './scale.mjs'
+import { type Browser, chromium } from 'playwright-core'
+import { mount, type ScaleWindow } from '../../tests/performance/scale-page.ts'
+import {
+  bundle,
+  type Environment,
+  fingerprint,
+  type RuntimeInfo,
+  runtimeInfo,
+  type Sources,
+} from './runtime.ts'
+import {
+  cases,
+  path,
+  type ScaleCase,
+  type ScalePair,
+  type ScaleResult,
+  type ScaleTrial,
+  summarize,
+  validateTrial,
+} from './scale.ts'
+
+declare const window: ScaleWindow
+
+export type ScaleReport = {
+  mode: 'quick' | 'full'
+  recordedAt: string
+  workloadSha256: string
+  sources: Sources
+  environment: Environment & { viewport: typeof viewport }
+  steps: number
+  rounds: number
+  scenarios: ScalePair[]
+}
 
 const viewport = { width: 800, height: 840 }
-const html = (kind) => `<!doctype html><style>
+const html = (kind: ScaleCase['kind']) => `<!doctype html><style>
 body{margin:0;display:flex;gap:40px}
 main{position:relative;width:320px;height:800px;overflow:hidden}
 article{position:absolute;top:0;width:${kind === 'grid' ? 80 : 320}px;height:40px;touch-action:none}
 </style><main></main>`
 
-export async function trial(browser, test, script, steps) {
-  const errors = []
+export async function trial(browser: Browser, test: ScaleCase, script: string, steps: number) {
+  const errors: string[] = []
   const page = await browser.newPage({ viewport, offline: true })
   page.on('pageerror', (e) => errors.push(e.message))
   try {
@@ -39,30 +68,41 @@ export async function trial(browser, test, script, steps) {
 }
 
 export const scaleFiles = [
-  'tools/performance/scale-run.mjs',
-  'tools/performance/scale.mjs',
-  'tools/performance/runtime.mjs',
-  'tests/performance/scale-page.mjs',
+  'tools/performance/scale-run.ts',
+  'tools/performance/scale.ts',
+  'tools/performance/runtime.ts',
+  'tests/performance/scale-page.ts',
   'pnpm-lock.yaml',
 ]
 
 /** Compare optional baseline and current runtime in alternating order, never mix two browsers. */
-export async function benchmark({ quick = false, baseline } = {}) {
-  const roots = baseline ? { before: baseline, after: '.' } : { after: '.' }
-  const sources = {}
-  const scripts = {}
+export async function benchmark({
+  quick = false,
+  baseline,
+}: {
+  quick?: boolean
+  baseline?: string
+} = {}) {
   const workloadSha256 = await fingerprint(scaleFiles)
-  for (const [label, root] of Object.entries(roots)) {
-    sources[label] = await runtimeInfo(root)
-    scripts[label] = {}
-    for (const entry of ['web', 'gestures', 'dnd'])
-      scripts[label][entry] = await bundle(root, entry)
+  const sources: { before?: RuntimeInfo; after: RuntimeInfo } = {
+    ...(baseline && { before: await runtimeInfo(baseline) }),
+    after: await runtimeInfo(),
   }
+  async function build(root: string) {
+    return {
+      web: await bundle(root, 'web'),
+      gestures: await bundle(root, 'gestures'),
+      dnd: await bundle(root, 'dnd'),
+    }
+  }
+  const before = baseline ? await build(baseline) : undefined
+  const after = await build('.')
   const steps = quick ? 12 : 96
   const rounds = quick ? 1 : 4
   const browser = await chromium.launch(
     process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' },
   )
+  const scenarios: (ScaleCase & { before?: ScaleResult; after: ScaleResult })[] = []
   const report = {
     mode: quick ? 'quick' : 'full',
     recordedAt: new Date().toISOString(),
@@ -78,18 +118,21 @@ export async function benchmark({ quick = false, baseline } = {}) {
     },
     steps,
     rounds,
-    scenarios: [],
+    scenarios,
   }
   try {
     for (const test of cases) {
-      const row = { ...test }
       const which = test.kind === 'pan' ? 'gestures' : test.kind === 'drag' ? 'web' : 'dnd'
-      const entries = Object.keys(roots)
-      for (const key of entries) row[key] = { rounds: [] }
+      const candidate: ScaleTrial[] = []
+      const base: ScaleTrial[] = []
+      const entries = [
+        ...(before ? [{ key: 'before', script: before[which], samples: base }] : []),
+        { key: 'after', script: after[which], samples: candidate },
+      ]
       for (let r = 0; r < rounds; r++) {
-        for (const key of entries) {
+        for (const { key, script, samples } of entries) {
           try {
-            row[key].rounds.push(await trial(browser, test, scripts[key][which], steps))
+            samples.push(await trial(browser, test, script, steps))
           } catch (error) {
             throw new Error(`${test.kind} / ${test.count} / ${key} round ${r + 1}`, {
               cause: error,
@@ -98,14 +141,17 @@ export async function benchmark({ quick = false, baseline } = {}) {
         }
         entries.reverse()
       }
-      for (const key of entries) Object.assign(row[key], summarize(row[key].rounds))
-      report.scenarios.push(row)
+      scenarios.push({
+        ...test,
+        ...(before && { before: { rounds: base, ...summarize(base) } }),
+        after: { rounds: candidate, ...summarize(candidate) },
+      })
     }
   } finally {
     await browser.close()
   }
-  for (const [label, root] of Object.entries(roots))
-    assert.deepEqual(sources[label], await runtimeInfo(root))
+  if (baseline) assert.deepEqual(sources.before, await runtimeInfo(baseline))
+  assert.deepEqual(sources.after, await runtimeInfo())
   assert.equal(workloadSha256, await fingerprint(scaleFiles))
   return report
 }

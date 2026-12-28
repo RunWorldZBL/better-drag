@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import type { ReleaseReport, ReleaseResult } from '../../tools/performance/release-run.ts'
+import type { Sources } from '../../tools/performance/runtime.ts'
+
+function firstRound(report: ReleaseReport, side: 'before' | 'after') {
+  const round = report.results[0]?.[side].rounds[0]
+  assert.ok(round)
+  return round
+}
 
 test('release timing rejects premature, duplicated and missing pointerup notifications', async () => {
-  const { checkStroke } = await import('../../tools/performance/release-run.mjs')
+  const { checkStroke } = await import('../../tools/performance/release-run.ts')
   const event = {
     ms: 0.2,
     steps: [30, 60, 90, 120],
@@ -26,17 +34,26 @@ test('release timing rejects premature, duplicated and missing pointerup notific
 
 test('a different source revision, missing release or altered median invalidates a release report', async () => {
   const { readFileSync } = await import('node:fs')
-  const { verifyReleases } = await import('../../tools/performance/release-run.mjs')
-  const read = (name) => JSON.parse(readFileSync(`reports/${name}.json`, 'utf8'))
-  const { sources } = read('scale')
-  const report = read('release-cost')
+  const { verifyReleases } = await import('../../tools/performance/release-run.ts')
+  const { sources }: { sources: Sources } = JSON.parse(readFileSync('reports/scale.json', 'utf8'))
+  const report: ReleaseReport = JSON.parse(readFileSync('reports/release-cost.json', 'utf8'))
   await verifyReleases(report, sources)
-  for (const mutate of [
-    (x) => (x.results[0].after.rounds[0][1].duringRelease = false),
-    (x) => x.results[0].before.rounds[0].shift(),
+  const mutations: ((x: ReleaseReport) => void)[] = [
+    (x) => {
+      const stroke = firstRound(x, 'after')[1]
+      assert.ok(stroke)
+      stroke.duringRelease = false
+    },
+    (x) => firstRound(x, 'before').shift(),
     (x) => (x.sources.after.revision = 'a'.repeat(40)),
-    (x) => (x.results[3].after.p50 += 2),
-  ]) {
+    (x) => {
+      const last = x.results[3]
+      assert.ok(last)
+      last.after.p50 += 2
+    },
+    (x) => (x.workloadSha256 = '0'.repeat(64)),
+  ]
+  for (const mutate of mutations) {
     const broken = structuredClone(report)
     mutate(broken)
     await assert.rejects(verifyReleases(broken, sources))
@@ -45,8 +62,8 @@ test('a different source revision, missing release or altered median invalidates
 
 test('real mouse release cannot mask an injected pointerup or an end for another contact', async (t) => {
   const { chromium } = await import('playwright-core')
-  const { bundle } = await import('../../tools/performance/runtime.mjs')
-  const { measure, checkStroke } = await import('../../tools/performance/release-run.mjs')
+  const { bundle } = await import('../../tools/performance/runtime.ts')
+  const { measure, checkStroke } = await import('../../tools/performance/release-run.ts')
   const browser = await chromium.launch(
     process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' },
   )
@@ -79,22 +96,23 @@ test('real mouse release cannot mask an injected pointerup or an end for another
 
 test('release gates require paired gains and dev.2 ceilings even with consistent raw times', async () => {
   const { readFileSync } = await import('node:fs')
-  const { verifyReleases, releaseFiles } = await import('../../tools/performance/release-run.mjs')
-  const { fingerprint } = await import('../../tools/performance/runtime.mjs')
-  const report = JSON.parse(readFileSync('reports/release-cost.json', 'utf8'))
+  const { verifyReleases, releaseFiles } = await import('../../tools/performance/release-run.ts')
+  const { fingerprint } = await import('../../tools/performance/runtime.ts')
+  const report: ReleaseReport = JSON.parse(readFileSync('reports/release-cost.json', 'utf8'))
   report.workloadSha256 = await fingerprint(releaseFiles)
   const sources = structuredClone(report.sources)
   // Test-only uniform timings make all three nearest ranks unambiguous.
-  function set(row, before, after) {
+  function set(row: ReleaseResult, before: number, after: number) {
     for (const [side, ms] of [
       [row.before, before],
       [row.after, after],
-    ]) {
+    ] as const) {
       for (const stroke of side.rounds.flat()) stroke.ms = ms
       Object.assign(side, { p50: ms, p95: ms, p99: ms })
     }
   }
   const [one, hundred, thousand, tenThousand] = report.results
+  assert.ok(one && hundred && thousand && tenThousand)
   set(one, 0.1, 0.3)
   set(hundred, 0.2, 0.4)
   set(thousand, 1.4, 1)
@@ -108,13 +126,11 @@ test('release gates require paired gains and dev.2 ceilings even with consistent
     [tenThousand, 4.6, 4.6],
     [tenThousand, 20, 4.7],
     [tenThousand, 10, 0],
-  ]) {
+  ] as const) {
     const copy = structuredClone(report)
-    set(
-      copy.results.find((r) => r.count === row.count),
-      before,
-      after,
-    )
+    const result = copy.results.find((r) => r.count === row.count)
+    assert.ok(result)
+    set(result, before, after)
     await assert.rejects(verifyReleases(copy, sources), /release P95/)
   }
 })

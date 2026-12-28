@@ -1,17 +1,88 @@
 import assert from 'node:assert/strict'
 
-const within = (x, max) => Number.isFinite(x) && x >= 0 && x <= max
+import type { Environment } from './runtime.ts'
+import type { ScaleCase, ScalePair, ScaleResult } from './scale.ts'
 
-export function timestamp(value) {
+type Distribution = { median: number; p95: number; max: number }
+type Observation = {
+  scenario: string
+  count: number
+  steps: number
+  trustedSamples: number
+  mountMs: number
+  timeToBubbleMs: Distribution
+  captureToBubbleMs: Distribution
+  errorPx: number
+  additionalRenders: number
+  updates: number
+}
+type Frame = {
+  scenario: string
+  intervals: number
+  hz: number
+  intervalMs: Distribution
+  lateIntervals: number
+}
+type Burst = { scenario: string; samples: number; dispatchMs: Distribution; meanMs: number }
+type MemorySample = { cycles: number; heapBytes: number; listeners: number; nodes: number }
+type Simulation = {
+  hz: number
+  samples: number
+  maxErrorPx: number
+  movesPerSecond: number
+  rounds: number[]
+}
+type Compatibility = {
+  engine: string
+  version: string
+  status: string
+  mouseErrorPx: number
+  escapeRestore: boolean
+  keyboardStepPx: number
+  emulatedTouchTap: boolean
+}
+export type BaselineReport = {
+  mode: 'full' | 'quick'
+  recordedAt: string
+  sourceDigest: string
+  environment: Omit<Environment, 'chrome'> & { deviceClass: string; viewport: number[] }
+  simulated: [Simulation, Simulation]
+  compatibility: [Compatibility, Compatibility, Compatibility]
+  chrome: {
+    version: string
+    frames: [Frame, Frame, Frame]
+    bursts: [Burst, Burst, Burst]
+    mouse: [Observation, Observation, Observation, Observation]
+    react: Observation
+    memory: {
+      cycles: number
+      samples: MemorySample[]
+      heapDeltaBytes: number
+      listenerDelta: number
+      nodeDelta: number
+    }
+  }
+  budgets: Record<string, boolean>
+}
+
+const within = (x: number, max: number) => Number.isFinite(x) && x >= 0 && x <= max
+
+export function timestamp(value: string) {
   const ms = Date.parse(value)
   assert.ok(Number.isFinite(ms))
   assert.equal(new Date(ms).toISOString(), value)
   return ms
 }
 
-function checkDistribution({ median, p95, max }, count, lowMean, highMean = lowMean) {
+function checkDistribution(
+  { median, p95, max }: Distribution,
+  count?: number,
+  lowMean?: number,
+  highMean = lowMean,
+) {
   assert.ok(Number.isFinite(max) && within(p95, max) && within(median, p95))
   if (lowMean === undefined) return
+  assert.ok(count && highMean !== undefined)
   // For 120 frames and 10,000 dispatches the nearest ranks split the
   // observations into 50%, 45% and 5%. Allow for rounded milliseconds.
   assert.ok(lowMean <= 0.5 * median + 0.45 * p95 + 0.05 * max + 0.001)
@@ -20,7 +91,7 @@ function checkDistribution({ median, p95, max }, count, lowMean, highMean = lowM
 
 // Independent of the stored 'passed' flags. A partial run may help investigate
 // a problem locally, but it cannot become a release baseline.
-export function checkBaseline(report) {
+export function checkBaseline(report: BaselineReport) {
   assert.equal(report.mode, 'full')
   timestamp(report.recordedAt)
   assert.equal(report.environment.deviceClass, 'desktop')
@@ -50,7 +121,10 @@ export function checkBaseline(report) {
     assert.equal(row.movesPerSecond, [...row.rounds].sort((a, b) => a - b)[2])
     assert.ok(row.rounds.every((n) => Number.isSafeInteger(n) && n > 0))
   }
-  const diff = (key) => memory.samples.at(-1)[key] - memory.samples[0][key]
+  const first = memory.samples[0]
+  const last = memory.samples.at(-1)
+  assert.ok(first && last)
+  const diff = (key: keyof MemorySample) => last[key] - first[key]
   assert.equal(memory.cycles, 15000)
   assert.equal(memory.samples.length, 11)
   for (const [index, row] of memory.samples.entries()) {
@@ -107,7 +181,7 @@ export function checkBaseline(report) {
       [60, 'median'],
       [114, 'p95'],
       [120, 'max'],
-    ]) {
+    ] as const) {
       const time = frame.intervalMs[key]
       assert.ok(rank <= onTime ? time <= lateThreshold + 0.001 : time >= lateThreshold - 0.001)
     }
@@ -136,13 +210,13 @@ export function checkBaseline(report) {
 
 // Twelve live events per path on a shared runner. Fail sustained slowdowns,
 // not the slowest single event. The stored 384-move comparison is stricter.
-export function checkLive(scenarios) {
+export function checkLive(scenarios: (ScaleCase & { after: { p50: number } })[]) {
   for (const [kind, count, limit] of [
     ['drag', 10000, 1],
     ['pan', 1000, 1],
     ['pan', 10000, 1.5],
     ['list', 1000, 3],
-  ]) {
+  ] as const) {
     const row = scenarios.find((r) => r.kind === kind && r.count === count)
     assert.ok(
       row && within(row.after.p50, limit),
@@ -151,11 +225,12 @@ export function checkLive(scenarios) {
   }
 }
 
-const pairedLimit = (ms) => ms * 1.1 + 0.2
+type PairedTiming = { count: number; before: { p95: number }; after: { p95: number } }
+const pairedLimit = (ms: number) => ms * 1.1 + 0.2
 
 // Keep the 1 ms interaction ceiling for ordinary paths. The explicitly
 // unwindowed 10k-row stress case is checked against its own paired baseline.
-export function checkPair({ kind, count, before, after }) {
+export function checkPair({ kind, count, before, after }: ScaleCase & PairedTiming) {
   const id = `${kind} × ${count}`
   if (kind !== 'list' || count < 10000) assert.ok(within(after.p95, 1), `${id} P95 > 1 ms`)
   assert.ok(within(after.p95, pairedLimit(before.p95)), `${id} paired P95 regressed`)
@@ -171,7 +246,7 @@ export function checkPair({ kind, count, before, after }) {
 
 // Independent of move costs. Preserve the previous best release tails even
 // when an unusually slow dev.3 comparison would make any gain look good.
-export function checkRelease({ count, before, after }) {
+export function checkRelease({ count, before, after }: PairedTiming) {
   const limit =
     count < 1000
       ? Math.min(1, pairedLimit(before.p95))
@@ -184,21 +259,24 @@ export function checkRelease({ count, before, after }) {
 
 // Four runs per side. Use the midpoint of the two central values, as in
 // the original dev.3 lifecycle analysis, not a percentile of the moves.
-export function checkLifecycle({ kind, count, before, after }) {
+export function checkLifecycle({ kind, count, before, after }: ScalePair) {
   if (kind !== 'pan' || count < 1000) return
   const dev3 =
     count === 1000 ? { mountMs: 11.1, destroyMs: 12.35 } : { mountMs: 864.7, destroyMs: 1256.45 }
-  for (const [field, archived] of Object.entries(dev3)) {
-    const [base, candidate] = [before, after].map(({ rounds }) => {
+  for (const field of ['mountMs', 'destroyMs'] as const) {
+    const median = ({ rounds }: ScaleResult) => {
       assert.equal(rounds.length, 4)
       const costs = rounds.map((round) => round[field]).sort((a, b) => a - b)
       assert.ok(
         costs.every((n) => Number.isFinite(n) && n > 0),
         `${field} invalid duration`,
       )
-      return (costs[1] + costs[2]) / 2
-    })
-    const limit = Math.min(base, archived) * 0.75
+      const [, lower, upper] = costs
+      assert.ok(lower !== undefined && upper !== undefined)
+      return (lower + upper) / 2
+    }
+    const limit = Math.min(median(before), dev3[field]) * 0.75
+    const candidate = median(after)
     assert.ok(candidate <= limit, `pan × ${count} median ${field}: ${candidate} ms > ${limit} ms`)
   }
 }

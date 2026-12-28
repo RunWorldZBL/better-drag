@@ -1,16 +1,31 @@
+import type { Bindings } from '../../tools/performance/runtime.ts'
+import type { ScaleCase, ScaleTrial } from '../../tools/performance/scale.ts'
+
+export type ScaleWindow = Window & { library: Bindings; measure(): void; finish(): ScaleTrial }
+declare const window: ScaleWindow
+
 // Executed on a new, offline page per combination. Everything here uses public bindings.
-export function mount({ kind, count }) {
+export function mount({ kind, count }: ScaleCase) {
   const { drag, gestures, sortable } = window.library
-  const handles = []
+  const handles: { destroy(): void }[] = []
   let capture = 0
   let pressing = false
-  let position
-  function report(value) {
+  let position: number | undefined
+  function report(value: number | undefined) {
     if (!pressing) return
     if (position !== undefined) trace.stale++
     position = value
   }
-  const trace = { work: [], positions: [], target: 0, stale: 0 }
+  const trace: ScaleTrial = {
+    work: [],
+    positions: [],
+    target: 0,
+    stale: 0,
+    startMs: NaN,
+    mountMs: NaN,
+    destroyMs: NaN,
+    drop: NaN,
+  }
   window.addEventListener(
     'pointerdown',
     () => {
@@ -29,7 +44,8 @@ export function mount({ kind, count }) {
     trace.startMs = performance.now() - capture
   })
   const main = document.querySelector('main')
-  function list(container) {
+  if (!main) throw Error('Missing measurement container')
+  function list(container: HTMLElement) {
     const rows = kind === 'virtual' ? 20 : count
     container.innerHTML =
       `<div style="height:${count * 40}px"></div>` +
@@ -39,10 +55,12 @@ export function mount({ kind, count }) {
         return `<article data-index="${i}" style="top:${top * 40}px;left:${left * 80}px">Row ${i}</article>`
       }).join('')
   }
-  let bind
+  let bind: () => void
   if (kind === 'drag' || kind === 'pan') {
     main.innerHTML = `<article>Target</article>${'<div></div>'.repeat(count - 1)}`
     const elements = [...main.children]
+    if (!elements.every((element) => element instanceof HTMLElement))
+      throw Error('Expected HTML elements in the measurement container')
     bind = () => {
       if (kind === 'drag') {
         handles.push(
@@ -81,7 +99,7 @@ export function mount({ kind, count }) {
             mode: 'controlled',
             autoScroll: false,
             layout: kind === 'grid' ? 'grid' : 'vertical',
-            virtual: kind === 'virtual' ? { count, size: 40 } : undefined,
+            ...(kind === 'virtual' ? { virtual: { count, size: 40 } } : {}),
             onMove: (_, p) => {
               if (pressing && p?.to !== lists.at(-1)) trace.stale++
               report(p?.index)
@@ -103,7 +121,7 @@ export function mount({ kind, count }) {
   window.addEventListener('pointermove', (e) => {
     if (!pressing || !e.isTrusted || e.buttons !== 1) return
     trace.work.push(Number((performance.now() - capture).toFixed(3)))
-    trace.positions.push(position)
+    trace.positions.push(position ?? NaN)
     position = undefined
   })
   window.measure = () => {
@@ -119,7 +137,7 @@ export function mount({ kind, count }) {
   const overlays = () => document.querySelectorAll('[data-bd-preview],[data-bd-placeholder]').length
   window.finish = () => {
     trace.stale += overlays()
-    if (kind === 'drag') trace.drop = main.firstElementChild.getBoundingClientRect().top
+    if (kind === 'drag') trace.drop = main.firstElementChild?.getBoundingClientRect().top ?? NaN
     const start = performance.now()
     for (const h of handles) h.destroy()
     trace.destroyMs = performance.now() - start

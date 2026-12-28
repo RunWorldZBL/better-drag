@@ -195,9 +195,15 @@ export function plan(quick: boolean, paired: boolean) {
 }
 
 export function summarize(runs: Run[]) {
-  const groups = Object.groupBy(runs, (r) => `${r.scenario}/${r.implementation}`)
-  return Object.values(groups).map((group) => {
-    assert.ok(group?.[0])
+  const groups = new Map<string, Run[]>()
+  for (const run of runs) {
+    const key = `${run.scenario}/${run.implementation}`
+    const group = groups.get(key)
+    if (group) group.push(run)
+    else groups.set(key, [run])
+  }
+  return Array.from(groups.values(), (group) => {
+    assert.ok(group[0])
     const { scenario, implementation } = group[0]
     const times = group
       .flatMap((run) => run.samples.map((sample) => sample.ms))

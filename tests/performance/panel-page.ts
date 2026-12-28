@@ -1,3 +1,32 @@
+import type { Bindings } from '../../tools/performance/runtime.ts'
+
+export type PanelTask = 'blank' | 'native' | 'drag' | 'pan' | 'list'
+export type PanelConfig = {
+  task: PanelTask
+  frames: number
+  title: string
+  index: number
+  total: number
+  primary?: ReturnType<typeof bounds>
+}
+export type PanelRun = {
+  work: number[]
+  age: number[]
+  intervalsMs: number[]
+  frameError: number
+  mouseError: number
+  steps: number
+  releases: number[]
+  cancelled: number
+  endpoint: number
+}
+export type PanelWindow = Window & {
+  library?: Partial<Bindings>
+  interrupted?: boolean
+  stopMeasurement(): PanelRun
+}
+declare const window: PanelWindow
+
 // The headed screen test runs on its own local document. Only the recorder and
 // the current binding observe this page. Nothing reads the user's desktop.
 export const markup = `<!doctype html><html lang="en"><meta charset="utf-8">
@@ -28,9 +57,11 @@ export function bounds() {
 
 // The first pass schedules one synthetic movement per frame. Only the second
 // pass uses browser-delivered automation input, checked at every event.
-export async function start({ task, frames, title, index, total, primary }) {
-  document.querySelector('h2').textContent = title
+export async function start({ task, frames, title, index, total, primary }: PanelConfig) {
+  const heading = document.querySelector('h2')
   const progress = document.querySelector('progress')
+  if (!heading || !progress) throw Error('Missing panel status elements')
+  heading.textContent = title
   progress.max = total
   progress.value = index
   document.addEventListener('visibilitychange', () => {
@@ -58,19 +89,29 @@ export async function start({ task, frames, title, index, total, primary }) {
       interrupt()
   }
   const main = document.querySelector('main')
+  if (!main) throw Error('Missing panel container')
   const { gestures, drag, sortable } = window.library ?? {}
-  const trace = { work: [], age: [], intervalsMs: [], frameError: 0, mouseError: 0, steps: 0 }
-  const releases = []
-  trace.releases = releases
-  trace.cancelled = 0
+  const releases: number[] = []
+  const trace: PanelRun = {
+    work: [],
+    age: [],
+    intervalsMs: [],
+    frameError: 0,
+    mouseError: 0,
+    steps: 0,
+    releases,
+    cancelled: 0,
+    endpoint: NaN,
+  }
   const cancel = () => {
     trace.cancelled++
   }
   let output = 0
   let measuring = false
-  let startTime
-  let row
-  const expected = (y) => (task === 'list' ? Math.round(y / 40) : task === 'blank' ? 0 : y - 23)
+  let startTime: number
+  let row: HTMLElement
+  const expected = (y: number) =>
+    task === 'list' ? Math.round(y / 40) : task === 'blank' ? 0 : y - 23
   window.addEventListener(
     'pointermove',
     (e) => {
@@ -80,17 +121,19 @@ export async function start({ task, frames, title, index, total, primary }) {
     },
     true,
   )
-  function draw(y) {
+  function draw(y: number) {
     output = y
     row.style.translate = `0px ${y}px`
   }
-  function setup() {
+  const setup = () => {
     main.innerHTML = '<article>Better Drag</article>'
-    row = main.firstElementChild
+    const article = main.querySelector('article')
+    if (!article) throw Error('Missing panel row')
+    row = article
     output = 0
     if (task === 'blank') return () => {}
     if (task === 'native') {
-      const move = (e) => {
+      const move = (e: PointerEvent) => {
         if (e.buttons === 1) draw(e.clientY - 23)
       }
       const end = () => releases.push(output)
@@ -102,6 +145,7 @@ export async function start({ task, frames, title, index, total, primary }) {
       }
     }
     if (task === 'drag') {
+      if (!drag) throw Error('Missing drag bundle')
       const binding = drag(row, {
         threshold: 0,
         onRelease: (e) => releases.push(e.position.y),
@@ -114,6 +158,7 @@ export async function start({ task, frames, title, index, total, primary }) {
     }
     if (task === 'pan') {
       main.insertAdjacentHTML('beforeend', '<div></div>'.repeat(999))
+      if (!gestures) throw Error('Missing gestures bundle')
       const bindings = Array.from(main.children, (el) =>
         gestures(el, {
           recognizers: [{ name: 'pan', threshold: 0 }],
@@ -129,11 +174,12 @@ export async function start({ task, frames, title, index, total, primary }) {
       }
     }
     main.insertAdjacentHTML('beforeend', '<article>Row</article>'.repeat(999))
+    if (!sortable) throw Error('Missing sortable bundle')
     const control = sortable(main, {
       mode: 'controlled',
       autoScroll: false,
       onMove: (_, p) => {
-        output = p?.index
+        output = p?.index ?? NaN
       },
       onDrop: (p) => {
         releases.push(p.index)
@@ -142,7 +188,7 @@ export async function start({ task, frames, title, index, total, primary }) {
     })
     return () => control.destroy()
   }
-  function send(type, y) {
+  function send(type: string, y: number) {
     row.dispatchEvent(
       new PointerEvent(type, {
         clientX: 100,
@@ -159,10 +205,10 @@ export async function start({ task, frames, title, index, total, primary }) {
   }
   const dispose = setup()
   send('pointerdown', 23)
-  let last
-  let y
+  let last = NaN
+  let y = NaN
   for (let i = 0; i <= frames + 24; i++) {
-    const now = await new Promise((resolve) => requestAnimationFrame(resolve))
+    const now = await new Promise<number>((resolve) => requestAnimationFrame(resolve))
     checkWindow()
     if (i > 24) trace.intervalsMs.push(Number((now - last).toFixed(3)))
     last = now
@@ -193,7 +239,7 @@ export async function start({ task, frames, title, index, total, primary }) {
   measuring = true
   window.stopMeasurement = () => {
     measuring = false
-    trace.endpoint = task === 'list' ? releases[1] : row.getBoundingClientRect().top
+    trace.endpoint = task === 'list' ? (releases[1] ?? NaN) : row.getBoundingClientRect().top
     if (task !== 'blank' && (releases.length !== 2 || releases[1] !== expected(263)))
       throw Error('Mouse pass did not release at the expected position')
     clean()

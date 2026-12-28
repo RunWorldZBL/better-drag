@@ -4,38 +4,53 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { promisify } from 'node:util'
-import { verifySoak } from '../../tools/performance/soak-evidence.mjs'
+import { type SoakReport, verifySoak } from '../../tools/performance/soak-evidence.ts'
+
+async function fullReport(): Promise<SoakReport> {
+  return JSON.parse(await readFile('reports/soak.json', 'utf8'))
+}
+
+function sample(report: SoakReport, index: number) {
+  const row = report.samples.at(index)
+  assert.ok(row, `Missing sample ${index}`)
+  return row
+}
 
 test('quick soak exercises real input, both adapters, forced GC and final disposal', async () => {
-  const { stdout } = await promisify(execFile)(process.execPath, ['tools/soak.mjs', '--quick'], {
+  const { stdout } = await promisify(execFile)(process.execPath, ['tools/soak.ts', '--quick'], {
     timeout: 45000,
   })
-  const report = JSON.parse(stdout)
+  const report: SoakReport = JSON.parse(stdout)
   await verifySoak(report, false)
   await assert.rejects(
     () => verifySoak({ ...report, sourceDigest: '0'.repeat(64) }, false),
     /Workload changed/,
   )
+  if (existsSync('reports/soak.json')) {
+    const { sourceDigest } = await fullReport()
+    if (sourceDigest !== report.sourceDigest)
+      await assert.rejects(verifySoak({ ...report, sourceDigest }, false), /Workload changed/)
+  }
 })
 
 if (existsSync('reports/soak.json') || process.env.CHECK_SOAK_REPORT === '1') {
   test('full evidence spans two hours on a single Chrome page', async () =>
-    verifySoak(JSON.parse(await readFile('reports/soak.json', 'utf8')), true))
+    verifySoak(await fullReport(), true))
 
   test('soak timing agrees with cycle deadlines, maximum start gap and both clocks', async () => {
-    const report = JSON.parse(await readFile('reports/soak.json', 'utf8'))
+    const report = await fullReport()
     const delayed = structuredClone(report)
-    delayed.samples[1].elapsedMs += 200
+    sample(delayed, 1).elapsedMs += 200
     await verifySoak(delayed, true)
-    for (const change of [
+    const changes: ((p: SoakReport) => void)[] = [
       (p) => (p.maxGapMs = 1),
-      (p) => (p.samples[1].elapsedMs = 599999),
-      (p) => (p.samples[1].elapsedMs = 299999),
+      (p) => (sample(p, 1).elapsedMs = 599999),
+      (p) => (sample(p, 1).elapsedMs = 299999),
       (p) => (p.baseline.cycles = 123),
       (p) => (p.disposed.cycles = 0),
-      (p) => (p.disposed.control.documents = null),
-      (p) => (p.wallMs = String(p.wallMs)),
-      (p) => (p.elapsedMs = String(p.elapsedMs)),
+      (p) => Object.assign(p.disposed.control, { documents: null }),
+      (p) => Object.assign(p, { wallMs: String(p.wallMs) }),
+      (p) => Object.assign(p, { elapsedMs: String(p.elapsedMs) }),
       (p) => {
         p.wallMs += 20000
         p.finishedAt = new Date(Date.parse(p.finishedAt) + 20000).toISOString()
@@ -45,7 +60,8 @@ if (existsSync('reports/soak.json') || process.env.CHECK_SOAK_REPORT === '1') {
         p.elapsedMs += 300000
         p.finishedAt = new Date(Date.parse(p.finishedAt) + 300000).toISOString()
       },
-    ]) {
+    ]
+    for (const change of changes) {
       const copy = structuredClone(report)
       change(copy)
       await assert.rejects(verifySoak(copy, true), change.toString())
@@ -53,20 +69,22 @@ if (existsSync('reports/soak.json') || process.env.CHECK_SOAK_REPORT === '1') {
   })
 
   test('stored soak evidence rejects a stopped clock, a different bundle and self-reported heap failure', async () => {
-    const report = JSON.parse(await readFile('reports/soak.json', 'utf8'))
+    const report = await fullReport()
     await verifySoak(report, true)
-    for (const change of [
+    const changes: ((p: SoakReport) => void)[] = [
       (p) => (p.maxGapMs = 0),
+      (p) => (p.sourceDigest = '0'.repeat(64)),
       (p) => (p.bundleDigest = '0'.repeat(64)),
       (p) => {
         const extra = 2 * 1024 * 1024
-        p.samples.at(-1).library.heapBytes += extra
+        sample(p, -1).library.heapBytes += extra
         p.summary.library.heapDeltaBytes += extra
         p.summary.library.peakHeapGrowthBytes = p.summary.library.heapDeltaBytes
         p.adjustedHeapDeltaBytes += extra
         p.budgets.heap = false
       },
-    ]) {
+    ]
+    for (const change of changes) {
       const copy = structuredClone(report)
       change(copy)
       await assert.rejects(verifySoak(copy, true))
