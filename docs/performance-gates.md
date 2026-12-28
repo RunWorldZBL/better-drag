@@ -27,7 +27,7 @@
 
 ## 复验与更新
 
-- 以已发布到私有仓的 dev.3 为直接基线。从[规模测试](performance-scale.md)指定的已验证检出构建对照，配对执行四轮，保留 `reports/scale.json`。按[复杂负载说明](../tests/comparisons/README.md)隔离安装测试依赖。正式报告用带 Git 历史的同一份检出，执行 `./tools/dev exec node tests/comparisons/run.mjs --baseline ../bd-baseline --output reports/comparison.json`。从压缩包解出的目录无法记录基线提交号，只用于试跑方法。每次更改对照版本时都要核实基线提交、源码摘要和许可。
+- 以已发布到私有仓的 dev.3 为直接基线。从[规模测试](performance-scale.md)指定的已验证检出构建对照，配对执行四轮，保留 `reports/scale.json`。按[复杂负载说明](../tests/comparisons/README.md)隔离安装测试依赖。正式报告用带 Git 历史的同一份检出，执行 `./tools/dev exec node tests/comparisons/run.ts --baseline ../bd-baseline --output reports/comparison.json`。从压缩包解出的目录无法记录基线提交号，只用于试跑方法。每次更改对照版本时都要核实基线提交、源码摘要和许可。
 - 在同一块屏幕上按[显示测试](performance-display.md)完成三个模式的独立试验。把三个 JSON 对象按 60、120、144 Hz 的顺序保存为 `reports/display.json` 数组。保留全部原始间隔和输入读数。确保整个过程的电源、浏览器版本、分辨率与负载可比较，结束后恢复原模式。
 - 单独测量松手。每种规模每个版本保留 80 次同步松手的样本。高绑定数量下的成本单独披露，移动的通过结果不能替代它。脚本拒绝覆盖现有输出文件。
   - 复验已收录的样本时，用 `git worktree add --detach ../bd-current 26f545c4ae2a96da646c486cb78a448e5ad3a916` 准备当时的候选。执行 `./tools/dev exec node tools/performance/release-run.mjs ../bd-baseline ../bd-current releases-local.json` 并与存档比较。

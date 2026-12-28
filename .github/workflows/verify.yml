@@ -22,8 +22,6 @@ jobs:
           package-manager-cache: false
       - run: corepack enable pnpm
       - run: ./tools/dev install --frozen-lockfile
+      - run: npm ci --prefix tests/comparisons --ignore-scripts --no-audit --no-fund
       - run: ./tools/dev check:all
-      - name: Check comparison adapters against pinned test dependencies
-        run: |
-          npm ci --prefix tests/comparisons --ignore-scripts --no-audit --no-fund
-          ./tools/dev exec node --test tests/comparisons/*.test.mjs
+      - run: ./tools/dev exec node --test tests/comparisons/*.test.ts

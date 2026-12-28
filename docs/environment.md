@@ -9,10 +9,13 @@
 ```sh
 ./tools/dev doctor
 ./tools/dev install --frozen-lockfile
+./tools/dev exec npm ci --prefix tests/comparisons --ignore-scripts --no-audit --no-fund
 ./tools/dev check
 ```
 
 `tools/dev` 优先使用 `$NVM_DIR` 或 `$HOME/.nvm` 中的指定 Node.js，再检查 PATH。它通过 Corepack 调用 pnpm，缺少 Corepack 时可使用 PATH 中的同版本 pnpm。所有路径调整只作用于当前命令及其子进程，脚本不会修改 shell 配置。
+
+对比测试在独立目录安装锁定版本，类型检查使用实际安装的声明。仅 [interact.ts 的检查](../tests/comparisons/tsconfig.json) 因第三方声明内部冲突跳过声明文件本身的校验，适配代码仍继承全部严格选项。库和其余工具不受这一例外影响。
 
 ## 手势的跨浏览器复验
 
@@ -33,6 +36,7 @@ node --version
 npm.cmd --version
 corepack.cmd pnpm --silent run doctor
 corepack.cmd pnpm install --frozen-lockfile
+npm.cmd ci --prefix tests/comparisons --ignore-scripts --no-audit --no-fund
 corepack.cmd pnpm check
 ```
 

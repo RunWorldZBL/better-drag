@@ -8,5 +8,17 @@
     "tests/**/*.ts",
     "tests/**/*.tsx"
   ],
-  "exclude": ["packages/react-native/**", "tests/native/**", "tests/core/**", "**/node_modules/**"]
+  "exclude": [
+    "packages/react-native/**",
+    "tests/native/**",
+    "tests/core/**",
+    "**/node_modules/**",
+    "tests/comparisons/interact.ts"
+  ],
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "paths": {
+      "subject/*": ["./packages/*"]
+    }
+  }
 }

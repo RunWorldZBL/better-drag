@@ -11,11 +11,11 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { test } from 'node:test'
-import { root, verify, verifyInstallation } from './report.mjs'
+import { type TestContext, test } from 'node:test'
+import { type ComparisonAttempt, root, verify, verifyInstallation } from './report.ts'
 
 // Exercise the CLI against a deliberately broken baseline using the public bindings.
-function fixture(t, drag) {
+function fixture(t: TestContext, drag: string) {
   const baseline = mkdtempSync(resolve(tmpdir(), 'comparison-'))
   t.after(() => rmSync(baseline, { recursive: true, force: true }))
   copyFileSync(resolve(root, 'publish.json'), resolve(baseline, 'publish.json'))
@@ -37,7 +37,7 @@ function fixture(t, drag) {
     run: () =>
       spawnSync(
         process.execPath,
-        ['tests/comparisons/run.mjs', '--quick', '--baseline', baseline, '--output', output],
+        ['tests/comparisons/run.ts', '--quick', '--baseline', baseline, '--output', output],
         { cwd: root, encoding: 'utf8' },
       ),
   }
@@ -50,12 +50,13 @@ test('one release at activation instead of pointerup fails despite a correct tra
   )
   const result = run()
   assert.equal(result.status, 1)
-  const report = JSON.parse(readFileSync(output, 'utf8'))
+  const report: ComparisonAttempt = JSON.parse(readFileSync(output, 'utf8'))
   const early = report.runs.find(
     (run) => run.scenario === 'continuous' && run.implementation === 'baseline',
   )
   assert.equal(report.status, 'failed')
-  assert.equal(report.failure.stage, 'behavior')
+  assert.equal(report.failure?.stage, 'behavior')
+  assert.ok(early?.releaseEvents?.[0])
   assert.deepEqual(early.endpoint, [240, 120])
   assert.equal(early.releases, 1)
   assert.equal(early.releaseEvents[0].type, 'pointermove')
@@ -81,16 +82,17 @@ test('destroy failure preserves previous and current samples away from the reque
   assert.ok(
     !text.includes('sample-sensitive-path') && !text.includes(baseline) && !text.includes(root),
   )
-  const report = JSON.parse(text)
+  const report: ComparisonAttempt = JSON.parse(text)
   assert.equal(report.status, 'failed')
-  assert.equal(report.failure.stage, 'cleanup')
-  assert.equal(report.runs[0].samples.length, 12)
+  assert.equal(report.failure?.stage, 'cleanup')
+  assert.equal(report.runs[0]?.samples.length, 12)
   const broken = report.runs.find(
     (run) => run.scenario === 'continuous' && run.implementation === 'baseline',
   )
+  assert.ok(broken)
   assert.deepEqual(broken.endpoint, [240, 120])
   assert.equal(broken.samples.length, 12)
-  assert.equal(broken.errors[0].stage, 'cleanup')
+  assert.equal(broken.errors[0]?.stage, 'cleanup')
   assert.throws(() => verify(report))
 })
 
@@ -111,7 +113,7 @@ test('a transitive version or license mismatch invalidates the installed compari
   for (const [name, field] of [
     ['@use-gesture/core', 'version'],
     ['@interactjs/types', 'license'],
-  ]) {
+  ] as const) {
     const file = resolve(directory, 'node_modules', name, 'package.json')
     const original = readFileSync(file, 'utf8')
     writeFileSync(file, JSON.stringify({ ...JSON.parse(original), [field]: 'mismatched' }))
