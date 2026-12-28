@@ -101,4 +101,4 @@ model.destroy()
 
 ## 验证
 
-运行 `node --test tests/gesture-*.test.ts` 与 `node tools/test-gestures.mjs`。后者编译本地测试页，在 Chrome 内用 Playwright 鼠标和 CDP 触点测试，未覆盖真实触控板、手机系统手势、辅助设备或原生手势冲突。
+运行 `node --test tests/gesture-*.test.ts` 与 `node tools/test-gestures.ts`。后者编译本地测试页，在 Chrome 内用 Playwright 鼠标和 CDP 触点测试，未覆盖真实触控板、手机系统手势、辅助设备或原生手势冲突。

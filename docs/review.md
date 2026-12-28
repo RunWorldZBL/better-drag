@@ -44,7 +44,7 @@
 
 # 1.0.0-dev.1 增量评审
 
-基线 `e9de5e3` 到 `f1a1b99`，两个独立上下文核对 15 个文件。以下为评审时的结论，修复见 [Chrome 回归](../tests/dnd-browser/touch-handles.mjs) 和[队列用例](../tests/preview.test.ts)。
+基线 `e9de5e3` 到 `f1a1b99`，两个独立上下文核对 15 个文件。以下为评审时的结论，修复见 [Chrome 回归](../tests/dnd-browser/touch-handles.ts) 和[队列用例](../tests/preview.test.ts)。
 
 ## Standards
 

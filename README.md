@@ -118,6 +118,7 @@ Use Node.js 24.21.0, pnpm 10.33.1 and Chrome. See [Environment](docs/environment
 
 ```sh
 ./tools/dev install --frozen-lockfile
+./tools/dev exec npm ci --prefix tests/comparisons --ignore-scripts --no-audit --no-fund
 ./tools/dev check:all
 ```
 
