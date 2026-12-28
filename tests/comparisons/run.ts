@@ -3,22 +3,30 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { chromium } from 'playwright-core'
+import { type Browser, chromium } from 'playwright-core'
 import { build } from 'vite'
-import { html, mount } from './page.mjs'
+import { type ComparisonWindow, html, mount, type Snapshot } from './page.ts'
 import {
+  type ComparisonAttempt,
+  type ComparisonReport,
+  type Failure,
   maxError,
   metadata,
   plan,
+  type Run,
   root,
+  type Slot,
   scenarios,
   summarize,
   verify,
   verifyRun,
   viewport,
-} from './report.mjs'
+  type Workload,
+} from './report.ts'
 
-async function bundle(adapter, source) {
+declare const window: ComparisonWindow
+
+async function bundle(adapter: string, source: string) {
   const result = await build({
     configFile: false,
     logLevel: 'error',
@@ -29,32 +37,38 @@ async function bundle(adapter, source) {
       lib: { entry: resolve(import.meta.dirname, adapter), formats: ['iife'], name: 'Comparison' },
     },
   })
-  return (Array.isArray(result) ? result[0] : result).output[0].code
+  const built = Array.isArray(result) ? result[0] : result
+  assert.ok(built && 'output' in built)
+  const chunk = built.output[0]
+  assert.ok(chunk?.type === 'chunk')
+  return chunk.code
 }
 
 // Do not put exception messages, stack traces or local paths in shareable evidence.
-function failure(stage, error) {
-  const name = [
-    'TypeError',
-    'SyntaxError',
-    'RangeError',
-    'TimeoutError',
-    'AssertionError',
-  ].includes(error?.name)
-    ? error.name
-    : 'Error'
+function failure(stage: string, error: unknown): Failure {
+  const name =
+    error instanceof Error &&
+    ['TypeError', 'SyntaxError', 'RangeError', 'TimeoutError', 'AssertionError'].includes(
+      error.name,
+    )
+      ? error.name
+      : 'Error'
   return { stage, name }
 }
 
-async function replay(browser, code, { trace, cpuRate, cells, touch = false }) {
+async function replay(
+  browser: Browser,
+  code: string,
+  { trace, cpuRate, cells, touch = false }: Workload,
+) {
   const page = await browser.newPage({
     offline: true,
     hasTouch: touch,
     viewport,
     serviceWorkers: 'block',
   })
-  const errors = []
-  let result = { samples: [] }
+  const errors: Failure[] = []
+  let result: Partial<Snapshot> & Pick<Snapshot, 'samples'> = { samples: [] }
   let stage = 'setup'
   let mounted = false
   try {
@@ -82,9 +96,11 @@ async function replay(browser, code, { trace, cpuRate, cells, touch = false }) {
     mounted = true
     stage = 'input'
     if (touch) {
-      const send = (type, points) =>
-        cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points })
-      const contacts = (x) => [
+      const send = (
+        type: 'touchStart' | 'touchMove' | 'touchEnd',
+        points: ReturnType<typeof contacts>,
+      ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points })
+      const contacts = (x: number) => [
         { id: 1, x: 40, y: 40 },
         { id: 2, x, y: 40 },
       ]
@@ -126,25 +142,32 @@ async function replay(browser, code, { trace, cpuRate, cells, touch = false }) {
   return { cpuRate, errors, ...result }
 }
 
-export async function measure({ quick = false, baseline } = {}) {
+export async function measure({
+  quick = false,
+  baseline,
+}: {
+  quick?: boolean
+  baseline?: string
+} = {}) {
   const workloads = scenarios(quick)
-  const runs = []
-  const report = { quick, workloads, runs, status: 'passed' }
+  const runs: Run[] = []
+  const report: ComparisonAttempt = { quick, workloads, runs, status: 'passed' }
   let stage = 'dependencies'
-  let browser
-  let slot
+  let browser: Browser | undefined
+  let slot: Slot | undefined
   try {
     Object.assign(report, metadata(baseline))
     stage = 'build'
-    const codes = {
-      ...(baseline ? { baseline: await bundle('better.mjs', baseline) } : {}),
-      candidate: await bundle('better.mjs', root),
-      interactjs: await bundle('interact.mjs', root),
-      '@use-gesture/vanilla': await bundle('vanilla.mjs', root),
+    type Adapters = Partial<Record<Slot['implementation'], string>>
+    const codes: Adapters = {
+      ...(baseline ? { baseline: await bundle('better.ts', baseline) } : {}),
+      candidate: await bundle('better.ts', root),
+      interactjs: await bundle('interact.ts', root),
+      '@use-gesture/vanilla': await bundle('vanilla.ts', root),
     }
-    const pinchCodes = {
-      ...(baseline ? { baseline: await bundle('pinch.mjs', baseline) } : {}),
-      candidate: await bundle('pinch.mjs', root),
+    const pinchCodes: Adapters = {
+      ...(baseline ? { baseline: await bundle('pinch.ts', baseline) } : {}),
+      candidate: await bundle('pinch.ts', root),
     }
     stage = 'launch'
     browser = await chromium.launch(
@@ -165,12 +188,14 @@ export async function measure({ quick = false, baseline } = {}) {
       const { scenario, implementation } = slot
       const workload = workloads[scenario]
       const adapters = workload.touch ? pinchCodes : codes
-      const result = await replay(browser, adapters[implementation], workload)
-      const run = { ...slot, ...result }
+      const code = adapters[implementation]
+      assert.ok(code)
+      const result = await replay(browser, code, workload)
+      const run = { ...slot, ...result, maxError: 0 }
       runs.push(run)
       stage = 'behavior'
       run.maxError = maxError(run)
-      if (run.errors.length) {
+      if (run.errors[0]) {
         report.failure = { ...slot, ...run.errors[0] }
         break
       }
@@ -190,7 +215,7 @@ export async function measure({ quick = false, baseline } = {}) {
   return report
 }
 
-function persist(output, report, baseline) {
+function persist(output: string, report: ComparisonAttempt, baseline?: string) {
   // Validate the JSON representation before replacing a previously accepted result.
   if (!report.failure) {
     try {
@@ -206,7 +231,7 @@ function persist(output, report, baseline) {
     try {
       writeFileSync(output, body, { flag: 'wx' })
     } catch (error) {
-      if (error.code !== 'EEXIST') throw error
+      if (!(error instanceof Error) || !('code' in error) || error.code !== 'EEXIST') throw error
       suffix = `.failed-${randomUUID()}.json`
       writeFileSync(output + suffix, body, { flag: 'wx' })
     }
@@ -237,7 +262,9 @@ if (import.meta.main) {
     persist(values.output, report, values.baseline)
   }
   if (!process.exitCode) {
-    const report = JSON.parse(readFileSync(values.output ?? values.verify, 'utf8'))
+    const file = values.output ?? values.verify
+    assert.ok(file)
+    const report: ComparisonReport = JSON.parse(readFileSync(file, 'utf8'))
     verify(report, values.baseline)
     console.table(report.summary)
   }

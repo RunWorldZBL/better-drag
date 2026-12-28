@@ -4,14 +4,80 @@ import { createHash } from 'node:crypto'
 import { existsSync, globSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
+import type { Point, Sample, Snapshot } from './page.ts'
+
+const peers = ['interactjs', '@use-gesture/vanilla'] as const
+type Peer = (typeof peers)[number]
+type Implementation = 'baseline' | 'candidate' | Peer
+const scenarioNames = ['pinch', 'continuous', 'reverse', 'grid', 'throttled'] as const
+type Scenario = (typeof scenarioNames)[number]
+
+export interface Workload {
+  trace: Point[]
+  cpuRate: number
+  cells: number
+  touch?: boolean
+}
+type Workloads = Record<Scenario, Workload>
+export interface Slot {
+  scenario: Scenario
+  implementation: Implementation
+  round: number
+}
+export interface Failure extends Partial<Slot> {
+  stage: string
+  name: string
+}
+
+// A page failure can leave only the inputs collected before the failure.
+export interface Run extends Slot, Partial<Snapshot> {
+  samples: Sample[]
+  cpuRate: number
+  errors: Failure[]
+  maxError: number
+}
+export interface ComparisonEnvironment {
+  os: string
+  arch: string
+  node: string
+  chrome: string
+  headless: boolean
+  viewport: typeof viewport
+  crossOriginIsolated: boolean
+}
+interface PackageInfo {
+  version: string
+  license: string
+}
+type Metadata = ReturnType<typeof metadata>
+export interface ComparisonAttempt extends Partial<Metadata> {
+  quick: boolean
+  workloads: Workloads
+  runs: Run[]
+  status: 'passed' | 'failed'
+  failure?: Failure
+  environment?: ComparisonEnvironment
+  summary?: ReturnType<typeof summarize>
+}
+
+export type ComparisonReport = ComparisonAttempt &
+  Metadata & {
+    environment: ComparisonEnvironment
+    summary: ReturnType<typeof summarize>
+  }
+export type PairedComparisonReport = ComparisonReport & {
+  subjects: { baseline: ReturnType<typeof subject> }
+}
+
 const here = import.meta.dirname
 export const root = resolve(here, '../..')
 export const viewport = { width: 900, height: 600 }
-const json = (path) => JSON.parse(readFileSync(path, 'utf8'))
-const lock = json(resolve(here, 'package-lock.json')).packages
-const peers = ['interactjs', '@use-gesture/vanilla']
+const json = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8'))
+const { packages: lock } = json<{ packages: Record<string, PackageInfo> }>(
+  resolve(here, 'package-lock.json'),
+)
 
-function digest(directory, paths) {
+function digest(directory: string, paths: string[]) {
   const hash = createHash('sha256')
   for (const path of paths.sort())
     hash
@@ -22,19 +88,19 @@ function digest(directory, paths) {
   return hash.digest('hex')
 }
 function methodDigest() {
-  const files = globSync('tests/comparisons/*.mjs', { cwd: root }).filter(
-    (file) => !file.endsWith('.test.mjs'),
+  const files = globSync('tests/comparisons/*.ts', { cwd: root }).filter(
+    (file) => !file.endsWith('.test.ts'),
   )
   return digest(root, [...files, 'pnpm-lock.yaml', 'tests/comparisons/package-lock.json'])
 }
 
-function source(directory) {
+function source(directory: string) {
   const files = globSync('packages/{core,web,gestures}/src/**/*.ts', { cwd: directory })
-  const { version, license } = json(resolve(directory, 'publish.json'))
+  const { version, license } = json<PackageInfo>(resolve(directory, 'publish.json'))
   return { version, license, sourceDigest: digest(directory, files) }
 }
 
-function subject(directory) {
+function subject(directory: string) {
   const revision = existsSync(resolve(directory, '.git'))
     ? execFileSync('git', ['rev-parse', 'HEAD'], { cwd: directory, encoding: 'utf8' }).trim()
     : null
@@ -45,7 +111,7 @@ export function verifyInstallation(directory = here) {
   for (const [path, expected] of Object.entries(lock)) {
     if (!path) continue
     const name = path.split('node_modules/').at(-1)
-    const installed = json(resolve(directory, path, 'package.json'))
+    const installed = json<PackageInfo & { name: string }>(resolve(directory, path, 'package.json'))
     assert.equal(installed.name, name, name)
     assert.equal(installed.version, expected.version, name)
     assert.equal(installed.license, expected.license, name)
@@ -53,15 +119,16 @@ export function verifyInstallation(directory = here) {
 }
 
 function dependencies() {
-  return Object.fromEntries(
-    peers.map((name) => {
-      const { version, license } = lock[`node_modules/${name}`]
-      return [name, { version, license }]
-    }),
-  )
+  function info(name: Peer) {
+    const entry = lock[`node_modules/${name}`]
+    assert.ok(entry, name)
+    const { version, license } = entry
+    return { version, license }
+  }
+  return { interactjs: info('interactjs'), '@use-gesture/vanilla': info('@use-gesture/vanilla') }
 }
 
-export function metadata(baseline) {
+export function metadata(baseline?: string) {
   verifyInstallation()
   return {
     schemaVersion: 1,
@@ -75,24 +142,27 @@ export function metadata(baseline) {
   }
 }
 
-export function maxError(run) {
+export function maxError(run: Pick<Run, 'scenario' | 'samples'>) {
   return Math.max(
     0,
-    ...run.samples.map(({ input, output }) =>
-      run.scenario === 'pinch'
-        ? Math.abs((input[0] - 40) / 60 - output)
-        : Math.hypot(input[0] - 40 - output[0], input[1] - 40 - output[1]),
-    ),
+    ...run.samples.map(({ input, output }) => {
+      if (run.scenario === 'pinch') {
+        assert.ok(typeof output === 'number')
+        return Math.abs((input[0] - 40) / 60 - output)
+      }
+      assert.ok(Array.isArray(output))
+      return Math.hypot(input[0] - 40 - output[0], input[1] - 40 - output[1])
+    }),
   )
 }
 
-export function scenarios(quick) {
+export function scenarios(quick: boolean): Workloads {
   const steps = quick ? 12 : 120
-  const trace = Array.from({ length: steps }, (_, i) => [
+  const trace: Point[] = Array.from({ length: steps }, (_, i) => [
     40 + ((i + 1) * 240) / steps,
     40 + ((i + 1) * 120) / steps,
   ])
-  const reverse = trace.map(([x, y], i) => [i === steps - 1 ? x : i % 2 ? 60 : 250, y])
+  const reverse: Point[] = trace.map(([x, y], i) => [i === steps - 1 ? x : i % 2 ? 60 : 250, y])
   return {
     pinch: {
       touch: true,
@@ -110,26 +180,29 @@ export function scenarios(quick) {
   }
 }
 
-export function plan(quick, paired) {
-  const slots = []
-  for (const [scenario, workload] of Object.entries(scenarios(quick))) {
-    const order = [...(paired ? ['baseline'] : []), 'candidate', ...(workload.touch ? [] : peers)]
+export function plan(quick: boolean, paired: boolean) {
+  const slots: Slot[] = []
+  const workloads = scenarios(quick)
+  for (const scenario of scenarioNames) {
+    const order: Implementation[] = paired ? ['baseline', 'candidate'] : ['candidate']
+    if (!workloads[scenario].touch) order.push(...peers)
     for (let round = 0; round < (quick ? 1 : order.length); round++) {
       for (const implementation of order) slots.push({ scenario, implementation, round })
-      order.push(order.shift())
+      order.push(...order.splice(0, 1))
     }
   }
   return slots
 }
 
-export function summarize(runs) {
+export function summarize(runs: Run[]) {
   const groups = Object.groupBy(runs, (r) => `${r.scenario}/${r.implementation}`)
   return Object.values(groups).map((group) => {
+    assert.ok(group?.[0])
     const { scenario, implementation } = group[0]
     const times = group
       .flatMap((run) => run.samples.map((sample) => sample.ms))
       .sort((a, b) => a - b)
-    const percentile = (p) => times[Math.ceil(times.length * p) - 1] ?? null
+    const percentile = (p: number) => times[Math.ceil(times.length * p) - 1] ?? null
     return {
       scenario,
       implementation,
@@ -142,13 +215,18 @@ export function summarize(runs) {
   })
 }
 
-export function verify(report, baseline) {
+export function verify(
+  report: ComparisonAttempt,
+  baseline?: string,
+  expectedMethodDigest = methodDigest(),
+): asserts report is ComparisonReport {
   const { quick, workloads, runs, subjects, environment } = report
   assert.equal(report.status, 'passed')
   assert.equal(report.failure, undefined)
   assert.equal(report.schemaVersion, 1)
   assert.equal(typeof quick, 'boolean')
-  assert.equal(report.methodDigest, methodDigest())
+  assert.equal(report.methodDigest, expectedMethodDigest)
+  assert.ok(environment && subjects && report.recordedAt)
   assert.ok(Number.isFinite(Date.parse(report.recordedAt)))
   assert.deepEqual(environment.viewport, viewport)
   assert.equal(environment.headless, true)
@@ -156,14 +234,16 @@ export function verify(report, baseline) {
   assert.match(environment.chrome, /^\d+\./)
   const { baseline: base, candidate, ...others } = subjects
   assert.deepEqual(others, dependencies())
-  for (const [item, directory] of [
-    [candidate, root],
-    ...(base || baseline ? [[base, baseline]] : []),
-  ]) {
+  function verifySubject(item: ReturnType<typeof subject>, directory?: string) {
     const { revision, ...info } = item
     if (revision !== null) assert.match(revision, /^[0-9a-f]{40}$/)
     assert.match(info.sourceDigest, /^[0-9a-f]{64}$/)
     if (directory) assert.deepEqual(info, source(directory))
+  }
+  verifySubject(candidate, root)
+  if (base || baseline) {
+    assert.ok(base)
+    verifySubject(base, baseline)
   }
   assert.deepEqual(workloads, scenarios(quick))
   const actual = runs.map(({ scenario, implementation, round }) => ({
@@ -176,7 +256,7 @@ export function verify(report, baseline) {
   assert.deepEqual(report.summary, summarize(runs))
 }
 
-export function verifyRun(run, workloads) {
+export function verifyRun(run: Run, workloads: Workloads) {
   const { trace, cpuRate, cells, touch } = workloads[run.scenario]
   assert.deepEqual(run.errors, [])
   assert.equal(run.cpuRate, cpuRate)

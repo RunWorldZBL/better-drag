@@ -1,5 +1,8 @@
 import { gestures } from 'subject/gestures/src/index.ts'
 
+import type { ComparisonWindow } from './page.ts'
+
+declare const window: ComparisonWindow
 window.bindComparison = (target, draw, release) => {
   const control = gestures(target, {
     recognizers: [{ name: 'pinch', threshold: 0 }],

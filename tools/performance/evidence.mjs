@@ -3,8 +3,9 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
-import { verify } from '../../tests/comparisons/report.mjs'
+import { verify } from '../../tests/comparisons/report.ts'
 import { sourceDigest } from '../measurement.mjs'
+import { archivedComparisonDigest } from './archive.ts'
 import { checkBaseline, checkLifecycle, checkPair, timestamp } from './budgets.mjs'
 import { analyzePanel, validateScreen } from './display.mjs'
 import { panelFiles, tasks } from './panel-run.mjs'
@@ -157,7 +158,11 @@ export function verifyPeers(report, sources, baselineDirectory) {
   // transient view of the current version. Digests and samples stay untouched.
   const version = publishedVersion(sources.after)
   const candidate = { ...report.subjects.candidate, version }
-  verify({ ...report, subjects: { ...report.subjects, candidate } }, baselineDirectory)
+  verify(
+    { ...report, subjects: { ...report.subjects, candidate } },
+    baselineDirectory,
+    archivedComparisonDigest(),
+  )
   assert.equal(
     report.subjects.baseline.sourceDigest,
     'f6b134bb319509fd0b5046d8b681a2be099b7f30144ea47cebdecf8038dfa048',

@@ -1,16 +1,56 @@
+export type Point = [number, number]
+export interface Sample {
+  input: Point
+  output: Point | number
+  trusted: boolean
+  atMs: number
+  ms: number
+}
+
+interface ReleaseEvent {
+  type: string
+  pointerType: string | undefined
+  trusted: boolean | undefined
+  moves: number
+  writes: number
+}
+
+export interface Snapshot {
+  samples: Sample[]
+  writes: number
+  releases: number
+  releaseEvents: ReleaseEvent[]
+  cells: number
+  contacts?: number
+  endpoint: Point | number
+}
+
+export interface ComparisonWindow extends Window {
+  bindComparison(
+    target: HTMLElement,
+    draw: (x: number, y: number) => void,
+    release: () => void,
+  ): () => void
+  dispose(): void
+  result(): Snapshot
+}
+
+declare const window: ComparisonWindow
+
 // This runs in an isolated document per implementation, workload and repetition.
-export function mount({ cells, touch }) {
+export function mount({ cells, touch }: { cells: number; touch: boolean }) {
   const target = document.querySelector('main')
   const grid = document.querySelector('section')
+  if (!target || !grid) throw new Error('Missing comparison fixture')
   for (let i = 0; i < cells; i++) {
     const item = document.createElement('div')
     item.textContent = String(i)
     grid.append(item)
   }
-  const samples = []
-  const releaseEvents = []
-  let current
-  for (const type of ['pointerdown', 'pointerup', 'pointercancel']) {
+  const samples: Sample[] = []
+  const releaseEvents: ReleaseEvent[] = []
+  let current: PointerEvent | undefined
+  for (const type of ['pointerdown', 'pointerup', 'pointercancel'] as const) {
     window.addEventListener(
       type,
       (event) => {
@@ -19,7 +59,7 @@ export function mount({ cells, touch }) {
       true,
     )
   }
-  let pressed
+  let pressed: number
   window.addEventListener(
     'pointerdown',
     (event) => {
@@ -27,7 +67,7 @@ export function mount({ cells, touch }) {
     },
     { capture: true, once: true },
   )
-  let entered
+  let entered: number
   let x = 0,
     y = 0,
     writes = 0
@@ -39,7 +79,7 @@ export function mount({ cells, touch }) {
     },
     true,
   )
-  function draw(dx, dy) {
+  const draw = (dx: number, dy: number) => {
     x = dx
     y = dy
     writes++
@@ -51,7 +91,9 @@ export function mount({ cells, touch }) {
     if (cells) {
       // A shared, deliberately expensive app layout inside the measured handler.
       grid.style.width = `${600 + dx}px`
-      grid.lastElementChild.getBoundingClientRect()
+      const last = grid.lastElementChild
+      if (!last) throw new Error('Missing grid cell')
+      last.getBoundingClientRect()
     }
   }
   const dispose = window.bindComparison(target, draw, () => {
