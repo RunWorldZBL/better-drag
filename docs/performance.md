@@ -94,14 +94,14 @@
 ```sh
 PLAYWRIGHT_BROWSERS_PATH="$PWD/tests/performance/node_modules/.cache/browsers" \
   node node_modules/playwright-core/cli.js install --no-remove firefox webkit
-node tools/benchmark.mjs --quick
-node tools/benchmark.mjs
-node --test tests/performance/report.test.mjs
+node tools/benchmark.ts --quick
+node tools/benchmark.ts
+node --test tests/performance/report.test.ts
 ```
 
 - 快速模式缩短采样，结果只输出到控制台。完整模式另写入 `reports/performance.json`。没有安装的可选浏览器标为 not installed。已安装浏览器的启动或断言失败会中断运行。
 - `sourceDigest` 记录被测 core、web、gestures、react 目录的 TS/TSX 文件、测试页、锁文件和测量脚本的内容摘要。开始和结束时计算，期间源码变更则停止写入。报告测试会校验摘要，过期时需在固定版本上重跑。运行不上传数据，也不记录机器名、硬件编号、用户路径或指针内容。
-- `report.test.mjs` 检查完整报告的数据覆盖、样本数量和关键行为。预算布尔值保留在报告中供比较，性能波动不会导致样本被丢弃。下面数字是这次运行的快照，重新测量后以新报告为准。
+- `report.test.ts` 检查完整报告的数据覆盖、样本数量和关键行为。预算布尔值保留在报告中供比较，性能波动不会导致样本被丢弃。下面数字是这次运行的快照，重新测量后以新报告为准。
 
 ## 60 与 120 Hz 逻辑采样
 

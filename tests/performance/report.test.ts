@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
+import type { BaselineReport } from '../../tools/performance/budgets.ts'
 
 test('full performance evidence distinguishes simulated input from browser samples', async () => {
-  const report = JSON.parse(await readFile('reports/performance.json', 'utf8'))
+  const report: BaselineReport = JSON.parse(await readFile('reports/performance.json', 'utf8'))
   assert.equal(report.mode, 'full')
   assert.deepEqual(
     report.simulated.map((r) => r.hz),
@@ -36,11 +37,10 @@ test('full performance evidence distinguishes simulated input from browser sampl
 })
 
 test('the report and the runtime under test have the same source digest', async () => {
-  const { sourceDigest } = await import('../../tools/measurement.mjs')
-  const data = JSON.parse(await readFile('reports/performance.json', 'utf8'))
-  assert.equal(
-    data.sourceDigest,
-    await sourceDigest(),
-    'Runtime or workload changed. Rerun node tools/benchmark.mjs.',
+  const { matchesBenchmark } = await import('../../tools/measurement.ts')
+  const data: BaselineReport = JSON.parse(await readFile('reports/performance.json', 'utf8'))
+  assert.ok(
+    await matchesBenchmark(data.sourceDigest),
+    'Runtime or workload changed. Rerun node tools/benchmark.ts.',
   )
 })

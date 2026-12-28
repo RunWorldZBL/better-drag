@@ -2,18 +2,86 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
 import { build } from 'vite'
-import { timestamp } from './budgets.mjs'
+import { archivedInput } from './archive.ts'
+import { timestamp } from './budgets.ts'
+import type { Environment } from './runtime.ts'
+
+export type Surface = 'control' | 'library'
+export type Counters = {
+  beforeGcBytes: number
+  heapBytes: number
+  listeners: number
+  nodes: number
+  documents: number
+}
+export type Snapshot = { cycles: number } & Record<Surface, Counters>
+type Summary = {
+  heapDeltaBytes: number
+  peakHeapGrowthBytes: number
+  listenerDelta: number
+  peakListenerGrowth: number
+  nodeDelta: number
+  peakNodeGrowth: number
+  disposedListenerDelta: number
+  disposedNodeDelta: number
+  disposedHeapDeltaBytes: number
+}
+export type SoakProgress = {
+  mode: 'quick' | 'full'
+  environment: Environment & { viewport: { width: number; height: number } }
+  sourceDigest: string
+  bundleDigest: string
+  targetMs: number
+  intervalMs: number
+  sampleEvery: number
+  warmup: number
+  completed: boolean
+  errors: number
+  cycles: number
+  web: number
+  gestures: number
+  interrupted: number
+  maxGapMs: number
+  trustedDrags: Record<Surface, number>
+  samples: (Snapshot & { elapsedMs: number })[]
+}
+
+const budgetNames = [
+  'clean',
+  'reproducible',
+  'released',
+  'heap',
+  'residentListeners',
+  'residentNodes',
+  'continuous',
+] as const
+export type SoakReport = SoakProgress & {
+  baseline: Snapshot
+  startedAt: string
+  elapsedMs: number
+  wallMs: number
+  finishedAt: string
+  disposed: Snapshot
+  sourcesStable: boolean
+  summary: Record<Surface, Summary>
+  adjustedHeapDeltaBytes: number
+  budgets: Record<(typeof budgetNames)[number], boolean>
+}
 
 // Reconstruct the workload independently of the browser process that recorded it.
-async function workloadDigest() {
-  const files = ['tools/soak.mjs', 'tests/performance/soak.ts']
+async function workloadDigest(runner: 'tools/soak.ts' | 'tools/soak.mjs') {
+  const files = [runner, 'tests/performance/soak.ts']
   for (const feature of ['core', 'web', 'gestures']) {
     const dir = `packages/${feature}/src`
     for (const file of await readdir(dir, { recursive: true }))
       if (file.endsWith('.ts')) files.push(`${dir}/${file.replaceAll('\\', '/')}`)
   }
   const digest = createHash('sha256')
-  for (const file of files.sort()) digest.update(file).update(await readFile(file))
+  for (const file of files.sort()) {
+    // Only the old runner comes from Git. SDK and fixture bytes must still match on disk.
+    const bytes = file === 'tools/soak.mjs' ? archivedInput(file) : await readFile(file)
+    digest.update(file).update(bytes)
+  }
   return digest.digest('hex')
 }
 
@@ -26,13 +94,14 @@ async function bundleDigest() {
       lib: { entry: 'tests/performance/soak.ts', name: 'Soak', formats: ['iife'] },
     },
   })
-  const { output } = Array.isArray(built) ? built[0] : built
-  return createHash('sha256')
-    .update(output.find((o) => o.type === 'chunk').code)
-    .digest('hex')
+  const bundle = Array.isArray(built) ? built[0] : built
+  assert.ok(bundle && 'output' in bundle, 'Expected a Vite build output')
+  const chunk = bundle.output.find((o) => o.type === 'chunk')
+  assert.ok(chunk, 'Expected a soak fixture script')
+  return createHash('sha256').update(chunk.code).digest('hex')
 }
 
-function verifySchedule(report, full) {
+function verifySchedule(report: SoakReport, full: boolean) {
   const { intervalMs, targetMs, cycles, elapsedMs, wallMs, maxGapMs, samples } = report
   assert.equal(report.warmup, 8)
   assert.equal(report.sampleEvery, full ? 10 : 4)
@@ -58,19 +127,25 @@ function verifySchedule(report, full) {
   // A sample includes the cycle and GC. Allow a full observed gap for this
   // work after its absolute deadline, and a final save before stopping.
   assert.equal(samples.length, cycles / report.sampleEvery + 1)
-  assert.equal(samples[0].elapsedMs, 0)
+  const first = samples[0]
+  const last = samples.at(-1)
+  assert.ok(first && last)
+  assert.equal(first.elapsedMs, 0)
+  let previous = -1
   for (const [i, row] of samples.entries()) {
     assert.equal(row.cycles, i * report.sampleEvery)
     assert.ok(Number.isSafeInteger(row.elapsedMs))
     const delay = row.elapsedMs - row.cycles * intervalMs
     assert.ok(delay >= 0 && delay <= maxGapMs + skew + 1, `Off-schedule sample ${i}`)
-    if (i) assert.ok(row.elapsedMs > samples[i - 1].elapsedMs)
+    assert.ok(row.elapsedMs > previous)
+    previous = row.elapsedMs
   }
-  const finalSaveMs = elapsedMs - samples.at(-1).elapsedMs
+  const finalSaveMs = elapsedMs - last.elapsedMs
   assert.ok(finalSaveMs >= 0 && finalSaveMs <= intervalMs)
+  return { first, last }
 }
 
-export async function verifySoak(report, full) {
+export async function verifySoak(report: SoakReport, full: boolean) {
   assert.equal(report.mode, full ? 'full' : 'quick')
   assert.equal(report.completed, true)
   assert.equal(report.environment.headless, true)
@@ -79,17 +154,15 @@ export async function verifySoak(report, full) {
   assert.doesNotMatch(JSON.stringify(report), /file:\/\/|\/Users\/|[A-Za-z]:\\\\/)
   assert.match(report.sourceDigest, /^[a-f0-9]{64}$/)
   assert.equal(report.sourcesStable, true)
-  assert.equal(
-    report.sourceDigest,
-    await workloadDigest(),
-    'Workload changed. Re-run tools/soak.mjs.',
-  )
-  verifySchedule(report, full)
+  let expected = await workloadDigest('tools/soak.ts')
+  if (full && report.sourceDigest !== expected) expected = await workloadDigest('tools/soak.mjs')
+  assert.equal(report.sourceDigest, expected, 'Workload changed. Re-run tools/soak.ts.')
+  const { first: initial, last: final } = verifySchedule(report, full)
   assert.equal(report.interrupted, report.cycles / 2)
   assert.equal(report.web, report.cycles / 2)
   assert.equal(report.gestures, report.cycles / 2)
   assert.equal(report.errors, 0)
-  for (const surface of ['control', 'library']) {
+  for (const surface of ['control', 'library'] as const) {
     for (const row of [report.baseline, ...report.samples, report.disposed]) {
       const sample = row[surface]
       assert.ok(Number.isSafeInteger(sample.documents) && sample.documents > 0)
@@ -107,13 +180,13 @@ export async function verifySoak(report, full) {
     }
     assert.ok(report.disposed[surface].listeners <= report.baseline[surface].listeners)
     assert.ok(report.disposed[surface].nodes <= report.baseline[surface].nodes)
-    const first = report.samples[0][surface]
-    const last = report.samples.at(-1)[surface]
+    const first = initial[surface]
+    const last = final[surface]
     for (const [field, delta, peak, after] of [
       ['heapBytes', 'heapDeltaBytes', 'peakHeapGrowthBytes', 'disposedHeapDeltaBytes'],
       ['listeners', 'listenerDelta', 'peakListenerGrowth', 'disposedListenerDelta'],
       ['nodes', 'nodeDelta', 'peakNodeGrowth', 'disposedNodeDelta'],
-    ]) {
+    ] as const) {
       const maximum = Math.max(...report.samples.map((row) => row[surface][field]))
       assert.equal(report.summary[surface][peak], maximum - first[field])
       assert.equal(report.summary[surface][delta], last[field] - first[field])
@@ -129,18 +202,9 @@ export async function verifySoak(report, full) {
     report.summary.library.heapDeltaBytes - report.summary.control.heapDeltaBytes,
   )
   assert.ok(report.summary.library.heapDeltaBytes <= 1024 * 1024)
-  for (const name of [
-    'clean',
-    'reproducible',
-    'released',
-    'heap',
-    'residentListeners',
-    'residentNodes',
-    'continuous',
-  ])
-    assert.equal(report.budgets[name], true, name)
+  for (const name of budgetNames) assert.equal(report.budgets[name], true, name)
   assert.ok(report.summary.library.peakListenerGrowth <= 0)
   assert.ok(report.summary.library.peakNodeGrowth <= 0)
-  assert.ok(report.samples[0].library.listeners > report.baseline.library.listeners)
+  assert.ok(initial.library.listeners > report.baseline.library.listeners)
   assert.equal(report.bundleDigest, await bundleDigest(), 'Soak bundle changed')
 }

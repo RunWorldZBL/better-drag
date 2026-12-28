@@ -2,14 +2,14 @@
 
 在仓库根目录用 Node 24 和本地 Chrome 运行。默认使用 Playwright 的 chrome 通道，可用 CHROME_PATH 指定可执行文件。两种模式均在内存打包测试页，拦截页面网络请求，使用隔离的无头浏览器上下文。
 
-- `node tools/soak.mjs --quick` 运行约 6 秒的采样窗口，另加打包、浏览器启动、预热和清理。每 500 毫秒执行一次，共 12 轮，每 4 轮测一次。仅输出 JSON。`--smoke` 等效。
-- `node tools/soak.mjs` 连续运行至少 7200 秒。每 30 秒执行一次，共 240 轮，每 10 轮采样。请保持设备唤醒和相关源码稳定。运行中会刷新 `.artifacts/soak.partial.json`，成功结束后写入 `reports/soak.json` 并删除临时报告。中断后重新开始，不拼接多轮数据。
-- `node --test tests/performance/soak.test.mjs` 运行短测并验证输出。加上 `CHECK_SOAK_REPORT=1` 还会检查已生成的完整报告。
+- `node tools/soak.ts --quick` 运行约 6 秒的采样窗口，另加打包、浏览器启动、预热和清理。每 500 毫秒执行一次，共 12 轮，每 4 轮测一次。仅输出 JSON。`--smoke` 等效。
+- `node tools/soak.ts` 连续运行至少 7200 秒。每 30 秒执行一次，共 240 轮，每 10 轮采样。请保持设备唤醒和相关源码稳定。运行中会刷新 `.artifacts/soak.partial.json`，成功结束后写入 `reports/soak.json` 并删除临时报告。中断后重新开始，不拼接多轮数据。
+- `node --test tests/performance/soak.test.ts` 运行短测并验证输出。加上 `CHECK_SOAK_REPORT=1` 还会检查已生成的完整报告。
 
 已收录[完整样本](../../reports/soak.json)和[数值解释](../../docs/performance.md#两小时驻留)。存在报告时，常规测试会同时核对原始数据、统计结果和负载摘要。仅检查已有长测可运行以下命令。
 
 ```sh
-CHECK_SOAK_REPORT=1 node --test --test-name-pattern="full evidence" tests/performance/soak.test.mjs
+CHECK_SOAK_REPORT=1 node --test --test-name-pattern="full evidence" tests/performance/soak.test.ts
 ```
 
 ## 基线与负载

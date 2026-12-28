@@ -1,8 +1,18 @@
 import assert from 'node:assert/strict'
-import { summarize } from './scale.mjs'
+import type { bounds, PanelRun, PanelTask } from '../../tests/performance/panel-page.ts'
+import { summarize } from './scale.ts'
+
+export type ScreenSample = {
+  modeHz: number
+  width: number
+  height: number
+  pixelsWide: number
+  pixelsHigh: number
+  intervalsMs: number[]
+}
 
 /** Measure delivered callback cadence independently of the screen's reported mode. */
-export function cadence(intervals, hz) {
+export function cadence(intervals: number[], hz: number) {
   assert.ok(intervals.length > 0 && intervals.every((n) => Number.isFinite(n) && n > 0))
   assert.ok(Number.isFinite(hz) && hz > 0)
   const observed = (1000 * intervals.length) / intervals.reduce((a, b) => a + b)
@@ -10,7 +20,7 @@ export function cadence(intervals, hz) {
   return { hz: Number(observed.toFixed(2)), late, matched: Math.abs(observed / hz - 1) <= 0.05 }
 }
 
-export function validateScreen(hz, native, win) {
+export function validateScreen(hz: number, native: ScreenSample, win: ReturnType<typeof bounds>) {
   assert.equal(native.modeHz, hz, 'macOS switched modes')
   assert.equal(native.intervalsMs.length, 180)
   assert.ok(
@@ -32,7 +42,7 @@ export function validateScreen(hz, native, win) {
   )
 }
 
-export function analyzePanel(task, hz, runs) {
+export function analyzePanel(task: PanelTask, hz: number, runs: PanelRun[]) {
   assert.equal(runs.length, 2)
   for (const r of runs) {
     assert.equal(r.intervalsMs.length, 120)
@@ -45,7 +55,7 @@ export function analyzePanel(task, hz, runs) {
     assert.equal(r.mouseError, 0)
     assert.equal(r.endpoint, task === 'blank' ? 0 : task === 'list' ? 7 : 240)
   }
-  const pool = (key) => runs.map((r) => ({ work: r[key] }))
+  const pool = (key: 'work' | 'intervalsMs' | 'age') => runs.map((r) => ({ work: r[key] }))
   return {
     frames: {
       ...cadence(

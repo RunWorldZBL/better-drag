@@ -9,7 +9,7 @@
 ```sh
 ./tools/dev install --frozen-lockfile
 git worktree add --detach ../bd-baseline d137f3b7ad88811d8c305665723cc8940c6c00f7
-./tools/dev exec node tools/performance/scale-run.mjs --baseline ../bd-baseline --output scale-local.json
+./tools/dev exec node tools/performance/scale-run.ts --baseline ../bd-baseline --output scale-local.json
 ```
 
 省略 `--baseline` 时只测当前检出。省略 `--output` 时向标准输出写入 JSON。加上 `--quick` 每场测一轮、每轮 12 次移动，适合先检查浏览器输入与功能。正式测量每场四轮，每轮 96 次移动，按旧新、新旧、旧新、新旧交替，减少运行顺序的影响。每轮使用独立的离线页面。浏览器默认选本机 Chrome，也可指定 `CHROME_PATH`。
