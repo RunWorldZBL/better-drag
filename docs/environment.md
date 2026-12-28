@@ -9,17 +9,22 @@
 ```sh
 ./tools/dev doctor
 ./tools/dev install --frozen-lockfile
+./tools/dev exec npm ci --prefix tests/comparisons --ignore-scripts --no-audit --no-fund
 ./tools/dev check
 ```
 
 `tools/dev` 优先使用 `$NVM_DIR` 或 `$HOME/.nvm` 中的指定 Node.js，再检查 PATH。它通过 Corepack 调用 pnpm，缺少 Corepack 时可使用 PATH 中的同版本 pnpm。所有路径调整只作用于当前命令及其子进程，脚本不会修改 shell 配置。
+
+对比测试在独立目录安装锁定版本，类型检查使用实际安装的声明。仅 [interact.ts 的检查](../tests/comparisons/tsconfig.json) 因第三方声明内部冲突跳过声明文件本身的校验，适配代码仍继承全部严格选项。库和其余工具不受这一例外影响。
+
+新增源码、工具及测试默认使用 `.ts` 或 `.tsx`。`./tools/dev typecheck` 继承严格配置，覆盖浏览器、性能与对比测试。Node 直接执行的脚本使用可擦除类型和显式 `.ts` 导入。React Native 渲染用例由 `./tools/dev test:native` 在独立原生项目中检查和执行。
 
 ## 手势的跨浏览器复验
 
 运行 `./tools/dev test:browser` 时，Chrome 负责多点触控注入和 DOM 回收检查。重按、松手、打断与原生事件顺序还会在已安装的 Firefox、WebKit 中执行。缺少可选引擎时输出跳过原因。要复验全部引擎，可以复用 `PLAYWRIGHT_BROWSERS_PATH` 指定的浏览器缓存，或按[性能测量说明](performance.md#怎样复跑)在测试目录安装所需版本。
 
 ```sh
-REQUIRE_ALL_BROWSERS=1 ./tools/dev exec node tools/test-gestures.mjs
+REQUIRE_ALL_BROWSERS=1 ./tools/dev exec node tools/test-gestures.ts
 ```
 
 设置 `REQUIRE_ALL_BROWSERS=1` 后，任一引擎缺失都会导致检查失败。额外浏览器使用独立的临时用户目录，关闭后清理。WebKit 的结果只代表该引擎，不等同于实体 iPhone 上的 Safari。
@@ -33,6 +38,7 @@ node --version
 npm.cmd --version
 corepack.cmd pnpm --silent run doctor
 corepack.cmd pnpm install --frozen-lockfile
+npm.cmd ci --prefix tests/comparisons --ignore-scripts --no-audit --no-fund
 corepack.cmd pnpm check
 ```
 
@@ -69,4 +75,4 @@ xcrun simctl list devices available
 
 ## Continuous integration
 
-[Verification workflow](ci/verify.yml) is a template. Runs are local until a maintainer with workflow permissions enables it under `.github/workflows/`. It requests read-only access and contains no publishing steps.
+[PR 工作流](../.github/workflows/verify.yml) 与[模板](ci/verify.yml)先安装两份锁定的依赖，再运行整仓检查和对比测试。工作流只申请读取权限，不发布工件。

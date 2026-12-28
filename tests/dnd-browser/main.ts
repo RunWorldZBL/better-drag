@@ -5,7 +5,16 @@ import {
   type SortableOptions,
   sortable,
 } from '../../packages/dnd/src/index.ts'
-export const log: string[] = []
+// Consumers also record indices and coordinates in the browser regression tests.
+export type LogEntry = string | number | null | (string | number | boolean | undefined)[]
+export const log: LogEntry[] = []
+
+export function element(selector: string, root: ParentNode = document) {
+  const node = root.querySelector(selector)
+  if (!(node instanceof HTMLElement)) throw new Error(`Expected HTML element: ${selector}`)
+  return node
+}
+
 const bindings: { destroy(): void }[] = []
 let finish: (() => void) | undefined
 export function destroy() {
@@ -34,8 +43,8 @@ export function mount({
     )
     return
   }
-  const card = document.querySelector('#card') as HTMLElement
-  const bin = document.querySelector('#bin') as HTMLElement
+  const card = document.querySelector<HTMLElement>('#card')
+  const bin = document.querySelector<HTMLElement>('#bin')
   if (card && bin) {
     bindings.push(
       draggable(card, { onCancel: ({ reason }) => log.push(reason), onEnd: () => log.push('end') }),

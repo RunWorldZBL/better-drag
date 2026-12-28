@@ -8,10 +8,10 @@
 
 ```sh
 ./tools/dev exec npm ci --prefix tests/comparisons --ignore-scripts --no-audit --no-fund
-./tools/dev exec node --test tests/comparisons/*.test.mjs
+./tools/dev exec node --test tests/comparisons/*.test.ts
 ```
 
-正式存档需使用[带提交号的工作树](../../docs/performance-scale.md)，执行 `./tools/dev exec node tests/comparisons/run.mjs --baseline ../bd-baseline --output reports/comparison.json`。以下解包示例只验方法，基线提交号为 null，不能作为正式发布凭证。
+写入 `reports/comparison.json` 会覆盖原有数据。正式测量请先准备[独立工作树](../../docs/performance-gates.md#复验与更新)，按[基线说明](../../docs/performance-scale.md)执行 `./tools/dev exec node tests/comparisons/run.ts --baseline ../bd-baseline --output reports/comparison.json`。以下解包示例只验方法，基线提交号为 null，不能作为正式发布凭证。
 
 候选始终读取当前工作树。下面从已核验的 [dev.3 私有预览](https://github.com/RunWorldZBL/better-drag/commit/d137f3b7ad88811d8c305665723cc8940c6c00f7) 提取对照源码。也可传入独立工作树根目录。只比较当前源码与两个外部库时省略 `--baseline`。添加 `--quick` 可用每组一轮、每轮 12 次移动检查环境。
 
@@ -19,8 +19,8 @@
 trial=$(mktemp -d)
 mkdir "$trial/dev3"
 git archive d137f3b7ad88811d8c305665723cc8940c6c00f7 publish.json packages/core/src packages/web/src packages/gestures/src | tar -x -C "$trial/dev3"
-./tools/dev exec node tests/comparisons/run.mjs --baseline "$trial/dev3" --output "$trial/measurements.json"
-./tools/dev exec node tests/comparisons/run.mjs --baseline "$trial/dev3" --verify "$trial/measurements.json"
+./tools/dev exec node tests/comparisons/run.ts --baseline "$trial/dev3" --output "$trial/measurements.json"
+./tools/dev exec node tests/comparisons/run.ts --baseline "$trial/dev3" --verify "$trial/measurements.json"
 ```
 
 `--output` 先校验序列化数据，通过后替换指定文件并回读。单独使用 `--verify` 无需启动 Chrome，会按当前工作树复核候选源码、测试脚本、锁文件、预期轨迹、轮换顺序与全部分位数。附上 `--baseline` 时还核对基线源码。源码摘要覆盖 core、web 和 gestures 的 TypeScript 文件。Git 工作树另记 HEAD 作为定位信息，解包目录的 revision 为空。源码摘要相同的两组可用于检查运行波动。
@@ -29,7 +29,7 @@ git archive d137f3b7ad88811d8c305665723cc8940c6c00f7 publish.json packages/core/
 
 首个失败会停止后续轮次，进程以非零状态退出。失败报告包含 `status: "failed"`、阶段 `failure.stage` 和错误类型。已经完成的轮次与当前能读取的原始样本都保存在 `runs` 中，不记录异常消息、调用栈或机器路径。构建或启动失败时尚无移动样本。目标不存在时写入指定文件，已有文件时改写到同目录的 `<文件名>.failed-<随机编号>.json`。终端会打印附加后缀。只有 `status: "passed"` 且通过 `--verify` 的完整报告可用于对照。
 
-[可复跑的失败用例](failure.test.mjs) 通过临时基线触发两类故障，不修改受测源码。
+[可复跑的失败用例](failure.test.ts) 通过临时基线触发两类故障，不修改受测源码。
 
 - 在拖动激活时提前通知松手。即使松手次数为 1、终点为 (240, 120)，`releaseEvents[0].type` 是 `pointermove` 且移动不足 12 点，失败阶段为 `behavior`。
 - 在销毁绑定后抛错。失败阶段为 `cleanup`，已完成的双指轮次和当前拖动的 12 点样本、终点均保留，原有输出文件不变。

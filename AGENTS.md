@@ -1,6 +1,7 @@
 # Better Drag
 
 提供无样式的通用手势能力。核心保持零运行时依赖，平台逻辑隔离，零遥测。
+新增源码、工具和测试默认用 TypeScript，含 JSX 用 TSX，纳入严格类型检查。仅在工具明确要求 JavaScript 时，在[仓库检查](tests/repository.test.ts)中按文件记录原因和例外。
 开工读 [项目记录](docs/project/README.md)，按[工作流](docs/agents/workflow.md)选技能。交付前运行 `./tools/dev check`，报告未验证项。技能不代替用户授权。
 
 ## Agent skills

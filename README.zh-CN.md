@@ -118,6 +118,7 @@ React 与 React Native 是各自适配器的可选同级依赖。普通 Web 项�
 
 ```sh
 ./tools/dev install --frozen-lockfile
+./tools/dev exec npm ci --prefix tests/comparisons --ignore-scripts --no-audit --no-fund
 ./tools/dev check:all
 ```
 
