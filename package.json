@@ -10,6 +10,7 @@
     "pnpm": "10.33.1"
   },
   "scripts": {
+    "prepare": "node tools/install-hooks.ts",
     "doctor": "node tools/doctor.ts",
     "lint": "biome check tools tests packages examples tsconfig.json tsconfig.check.json tsconfig.build.json publish.json",
     "typecheck": "tsc -p tsconfig.check.json --noEmit && tsc -p tests/comparisons/tsconfig.json --noEmit && tsc --project tests/native/tsconfig.json --noEmit && tsc --project tests/core/tsconfig.json --noEmit",
