@@ -4,5 +4,5 @@
     "types": [],
     "lib": ["ES2022"]
   },
-  "include": ["probe.ts", "../../packages/core/src/**/*.ts"]
+  "include": ["**/*.ts", "**/*.tsx", "../../packages/core/src/**/*.ts"]
 }
