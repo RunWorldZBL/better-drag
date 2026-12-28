@@ -12,7 +12,7 @@
 
 [候选 26f545c](https://github.com/RunWorldZBL/better-drag/commit/26f545c4ae2a96da646c486cb78a448e5ad3a916) 与已经交付的 dev.3 比较。[复测结果](performance.md)包含松手、移动、创建、销毁、三档实体显示器、同任务对照、三引擎和连续驻留。复核[样本和源码](performance-gates.md)时还需查看[未通过的早期测量](performance-evidence/README.md)。
 
-[浏览器回归](../tests/gesture-browser/reentry.mjs)覆盖前一个手势结束时在回调里重新按下、同一编号独立结束、原生回调间的微任务、捕获转移、取消、销毁与传播截断。按[三引擎复验命令](environment.md#手势的跨浏览器复验)在 Chrome、Firefox 和 WebKit 各运行 14 组，全部通过。额外保留 500 个已派发的移动事件，移除绑定后检查脱离页面的目标。开发中的首个实现多留 500 个节点，原 dev.3 和本次最终实现均无增长。复核三轮各 10,000 个绑定的清理，监听器数量回到基线。这些特定试验不能排除其他内存问题。
+[浏览器回归](../tests/gesture-browser/reentry.ts)覆盖前一个手势结束时在回调里重新按下、同一编号独立结束、原生回调间的微任务、捕获转移、取消、销毁与传播截断。按[三引擎复验命令](environment.md#手势的跨浏览器复验)在 Chrome、Firefox 和 WebKit 各运行 14 组，全部通过。额外保留 500 个已派发的移动事件，移除绑定后检查脱离页面的目标。开发中的首个实现多留 500 个节点，原 dev.3 和本次最终实现均无增长。复核三轮各 10,000 个绑定的清理，监听器数量回到基线。这些特定试验不能排除其他内存问题。
 
 ### dev.4 原生模拟器
 
@@ -52,8 +52,8 @@ dev.2 时在相同核心、手势和原生模块上运行原生模板类型检�
 | 范围 | 复验 | 观察结果 |
 | --- | --- | --- |
 | 逻辑与类型 | `./tools/dev typecheck`、`./tools/dev test` | 核心在无 DOM、无 Node 全局类型环境编译。覆盖阈值、轨迹、手势竞争、重入、受控回传、物理、树、虚拟索引、录制及预览过期。 |
-| Web 与 React | `node --test --test-concurrency=1 tools/test-web.mjs tools/test-react.mjs` | Chrome 中验证连续和分段交接、按键、取消、动画、卸载、动态组、插件清理、Strict Mode 与重渲染。 |
-| 多指、几何与投放 | `node tools/test-gestures.mjs`、`node tools/test-dnd.mjs` | 真实浏览器里的鼠标、键盘、模拟触摸和定向合成事件。覆盖独立触点中断、旋转、树和网格、复制、多选、虚拟窗口、文件及异步否决。 |
+| Web 与 React | `node --test --test-concurrency=1 tools/test-web.ts tools/test-react.ts` | Chrome 中验证连续和分段交接、按键、取消、动画、卸载、动态组、插件清理、Strict Mode 与重渲染。 |
+| 多指、几何与投放 | `node tools/test-gestures.ts`、`node tools/test-dnd.ts` | 真实浏览器里的鼠标、键盘、模拟触摸和定向合成事件。覆盖独立触点中断、旋转、树和网格、复制、多选、虚拟窗口、文件及异步否决。 |
 | 可安装包 | `./tools/dev build`、`./tools/dev test:package` | 在空项目中使用 npm 默认的 peer 解析，确认只安装 Better Drag。验证 SHA-256、12 个模块入口、两份独立浏览器脚本、NodeNext、框架类型、文档代码与 Tree Shaking。每个入口独立执行[体积预算](../tools/size-budget.ts)。 |
 | 原生 | [原生操作手册](native.md) | iOS 27 与 Android API 34 专用模拟器运行离线应用，覆盖拖动、复位、双指缩放与旋转。Android 另测先单指再加指。 |
 | 性能 | [环境与指标](performance.md)、[样本](../reports/performance.json) | 三引擎无头检查、60/120 Hz 逻辑回放和 60/120/144 Hz 前台实屏对照分开记录。短期 15,000 次创建销毁与[两小时驻留](../reports/soak.json)分开测量。长测 240 轮，逐项复算 25 个样本，监听器与节点净增均为 0。 |

@@ -2,7 +2,10 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import type { Browser } from 'playwright-core'
 import { build } from 'vite'
+import type { GestureBinding, GestureEvent } from '../packages/gestures/src/index.ts'
+import type { GestureWindow } from '../tests/gesture-browser/app.ts'
 import {
   verifyCaptureLoss,
   verifyForwardedCapture,
@@ -19,7 +22,18 @@ import {
   verifyUnrelatedContact,
   verifyVisibility,
   verifyWindowSnapshot,
-} from '../tests/gesture-browser/reentry.mjs'
+} from '../tests/gesture-browser/reentry.ts'
+
+declare const window: GestureWindow & {
+  heldAfterDestroy: boolean
+  finishNested(): string[]
+}
+
+function last(events: GestureEvent[]) {
+  const event = events.at(-1)
+  assert.ok(event, 'Expected a gesture event')
+  return event
+}
 
 // These native event-order checks also run in Firefox and WebKit. Chrome
 // alone adds CDP touch injection and counts retained DOM nodes.
@@ -51,15 +65,16 @@ const result = await build({
     lib: { entry: 'tests/gesture-browser/app.ts', name: 'GestureFixture', formats: ['iife'] },
   },
 })
-const bundle = (Array.isArray(result) ? result[0] : result).output.find(
-  (chunk) => chunk.type === 'chunk',
-)
+const buildResult = Array.isArray(result) ? result[0] : result
+assert.ok(buildResult && 'output' in buildResult)
+const bundle = buildResult.output.find((chunk) => chunk.type === 'chunk')
+assert.ok(bundle, 'Missing gesture fixture bundle')
 const browser = await chromium.launch(
   process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' },
 )
 try {
   const page = await browser.newPage({ hasTouch: true, viewport: { width: 390, height: 844 } })
-  const errors = []
+  const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.setDefaultTimeout(3000)
   await page.setContent(
@@ -75,13 +90,16 @@ try {
   await page.mouse.down()
   await page.mouse.move(370, 350)
   await page.mouse.up()
-  const drag = (await read()).filter((e) => e.name === 'transform')
-  assert.deepEqual(drag.at(-1).origin, { x: 20, y: 30 })
-  assert.deepEqual(drag.at(-1).translation, { x: 330, y: 300 })
-  assert.equal(drag.at(-1).phase, 'end')
+  const drag = last((await read()).filter((e) => e.name === 'transform'))
+  assert.deepEqual(drag.origin, { x: 20, y: 30 })
+  assert.deepEqual(drag.translation, { x: 330, y: 300 })
+  assert.equal(drag.phase, 'end')
   await reset()
   const cdp = await page.context().newCDPSession(page)
-  const touch = (type, ...points) =>
+  const touch = (
+    type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel',
+    ...points: [id: number, x: number, y: number][]
+  ) =>
     cdp.send('Input.dispatchTouchEvent', {
       type,
       touchPoints: points.map(([id, x, y]) => ({ id, x, y })),
@@ -96,7 +114,7 @@ try {
   const pinch = await read()
   assert.ok(pinch.some((e) => e.name === 'rotate' && e.phase === 'end'))
   assert.ok(pinch.some((e) => e.name === 'pinch' && e.phase === 'end'))
-  const final = pinch.filter((e) => e.name === 'transform').at(-1)
+  const final = last(pinch.filter((e) => e.name === 'transform'))
   assert.equal(final.phase, 'end')
   assert.ok(Math.abs(final.scale - 2) < 0.001 && Math.abs(final.rotation - 90) < 0.001)
   assert.ok(Math.abs(final.translation.x - 15) < 0.01)
@@ -107,17 +125,19 @@ try {
   await page.keyboard.press('Escape')
   await page.mouse.up()
   const hold = await read()
-  assert.equal(hold.at(-1).reason, 'escape')
-  assert.ok(hold.at(-1).time >= hold[0].time && hold.at(-1).duration >= 90)
+  assert.ok(hold[0])
+  const release = last(hold)
+  assert.equal(release.reason, 'escape')
+  assert.ok(release.time >= hold[0].time && release.duration >= 90)
   await reset()
   await page.mouse.wheel(0, 120)
   await page.waitForFunction(() => document.body.dataset.phase === 'wheel/end')
-  assert.equal((await read()).at(-1).delta.y, 120)
+  assert.equal(last(await read()).delta.y, 120)
   await reset()
   await touch('touchStart', [1, 80, 60])
   await touch('touchMove', [1, 80, 120])
   await touch('touchCancel')
-  assert.equal((await read()).at(-1).reason, 'pointercancel')
+  assert.equal(last(await read()).reason, 'pointercancel')
   await reset()
   await page.mouse.down()
   await page.mouse.move(120, 60)
@@ -126,7 +146,7 @@ try {
   await page.touchscreen.tap(60, 60)
   await page.mouse.wheel(0, 80)
   await page.waitForTimeout(160)
-  assert.equal((await read()).at(-1).reason, 'destroyed')
+  assert.equal(last(await read()).reason, 'destroyed')
   for (const reason of ['lostcapture', 'pointercancel']) {
     await reset()
     await page.evaluate(() => window.multi(false))
@@ -135,11 +155,11 @@ try {
     const [a, b] = (await read())
       .filter((e) => e.name === 'multi' && e.phase === 'start')
       .map((e) => e.id)
-    assert.ok(a !== b)
+    assert.ok(a !== undefined && b !== undefined && a !== b)
     await page.evaluate(
-      ([id, reason]) => {
+      ({ id, reason }) => {
         const surface = document.querySelector('main')
-        if (!surface.hasPointerCapture(id)) throw new Error('Missing capture')
+        if (!surface?.hasPointerCapture(id)) throw new Error('Missing capture')
         if (reason === 'lostcapture') surface.releasePointerCapture(id)
         // CDP touchCancel ends all fingers, so inject just the targeted interruption.
         else
@@ -151,17 +171,17 @@ try {
             }),
           )
       },
-      [a, reason],
+      { id: a, reason },
     )
     await touch('touchMove', [1, 85, 60], [2, 180, 60])
     await touch('touchEnd')
     const events = await read()
     const first = events.filter((e) => e.name === 'multi' && e.id === a)
     const second = events.filter((e) => e.name === 'multi' && e.id === b)
-    assert.equal(first.at(-1).reason, reason)
-    assert.equal(second.at(-1).phase, 'end')
-    assert.equal(second.at(-1).translation.x, 80)
-    assert.equal(events.filter((e) => e.name === 'transform').at(-1).reason, reason)
+    assert.equal(last(first).reason, reason)
+    assert.equal(last(second).phase, 'end')
+    assert.equal(last(second).translation.x, 80)
+    assert.equal(last(events.filter((e) => e.name === 'transform')).reason, reason)
     await page.evaluate(() => window.handler.destroy())
   }
   await reset()
@@ -173,14 +193,18 @@ try {
     (await read()).filter((e) => e.name === 'multi' && e.source === 'move').map((e) => e.key),
     ['multi', 'child'],
   )
-  const nestedId = (await read()).find((e) => e.key === 'child').id
+  const nestedId = (await read()).find((e) => e.key === 'child')?.id
+  assert.ok(nestedId !== undefined)
   assert.equal(
-    await page.evaluate((id) => document.querySelector('main div').hasPointerCapture(id), nestedId),
+    await page.evaluate(
+      (id) => document.querySelector('main div')?.hasPointerCapture(id),
+      nestedId,
+    ),
     true,
   )
   await touch('touchEnd')
   for (const key of ['multi', 'child'])
-    assert.equal((await read()).filter((e) => e.key === key).at(-1).phase, 'end')
+    assert.equal(last((await read()).filter((e) => e.key === key)).phase, 'end')
   await page.evaluate(() => window.handler.destroy())
   for (const reverse of [false, true]) {
     await reset()
@@ -204,7 +228,7 @@ try {
     const { gestures, send } = window
     const pad = document.createElement('div')
     document.body.append(pad)
-    const trace = []
+    const trace: [string, number][] = []
     const binding = gestures(pad, {
       onGesture: (e) => trace.push([e.phase, e.translation.x]),
     })
@@ -231,6 +255,7 @@ try {
   ])
   await page.evaluate(() => {
     const pad = document.querySelector('main')
+    if (!pad) throw new Error('Missing pad')
     const measure = pad.getBoundingClientRect.bind(pad)
     const binding = window.gestures(pad)
     pad.getBoundingClientRect = () => {
@@ -254,12 +279,13 @@ try {
     await page.evaluate((idle) => {
       const { gestures } = window
       const pad = document.querySelector('main')
+      if (!pad) throw new Error('Missing pad')
       const child = document.createElement('section')
       child.style.height = '100%'
       pad.append(child)
       const others = Array.from({ length: idle }, () => gestures(document.createElement('div')))
-      const trace = []
-      const record = (name) => (e) => trace.push(`${name} ${e.phase}`)
+      const trace: string[] = []
+      const record = (name: string) => (e: GestureEvent) => trace.push(`${name} ${e.phase}`)
       const parent = gestures(pad, {
         onGesture(e) {
           trace.push(`parent ${e.phase}`)
@@ -270,7 +296,7 @@ try {
             })
         },
       })
-      let replacement
+      let replacement: GestureBinding
       const second = gestures(child, { onGesture: record('child') })
       const third = gestures(document.body, { onGesture: record('third') })
       window.finishNested = () => {
@@ -301,13 +327,14 @@ try {
   const ordering = await page.evaluate(() => {
     const { gestures, send } = window
     const pad = document.querySelector('main')
-    const trace = []
+    if (!pad) throw new Error('Missing pad')
+    const trace: string[] = []
     let block = true
-    const observe = (event) => {
+    const observe = (event: PointerEvent) => {
       trace.push('observer')
       if (block) event.stopImmediatePropagation()
     }
-    const record = (name) => (e) => {
+    const record = (name: string) => (e: GestureEvent) => {
       if (e.source === 'move') trace.push(name)
     }
     let nested = false
@@ -323,7 +350,7 @@ try {
     })
     window.addEventListener('pointermove', observe, true)
     const second = gestures(pad, { onGesture: record('second') })
-    function drag() {
+    const drag = () => {
       send(pad, 'down', 0)
       send(document.body, 'move', 10)
       send(document.body, 'up', 10)
@@ -355,7 +382,8 @@ try {
   const recovered = await page.evaluate(() => {
     const { gestures, send } = window
     const pad = document.querySelector('main')
-    const trace = []
+    if (!pad) throw new Error('Missing pad')
+    const trace: string[] = []
     const failure = new Error('gesture failure')
     window.addEventListener(
       'error',
@@ -398,7 +426,8 @@ try {
   const restarted = await page.evaluate(() => {
     const { gestures, send } = window
     const pad = document.querySelector('main')
-    const trace = []
+    if (!pad) throw new Error('Missing pad')
+    const trace: [string, number][] = []
     const first = gestures(pad, {
       onGesture(e) {
         if (e.phase !== 'start') return
@@ -428,7 +457,8 @@ try {
   const replacement = await page.evaluate(() => {
     const { gestures, send } = window
     const pad = document.querySelector('main')
-    const trace = []
+    if (!pad) throw new Error('Missing pad')
+    const trace: [string, number][] = []
     const binding = gestures(pad, {
       onGesture(e) {
         trace.push([e.phase, e.translation.x])
@@ -453,23 +483,26 @@ try {
   ])
   const frames = await page.evaluate(async () => {
     const { gestures, send } = window
-    const trace = []
+    const trace: [string, string, number][] = []
     const frame = document.createElement('iframe')
     document.body.append(frame)
-    const bind = (pad, label) =>
+    const bind = (pad: HTMLElement, label: string) =>
       gestures(pad, {
         onGesture: (e) => trace.push([label, e.phase, e.translation.x]),
       })
     const parent = bind(document.body, 'parent')
-    const old = bind(frame.contentDocument.body, 'old')
+    const previous = frame.contentDocument?.body
+    if (!previous) throw new Error('Missing initial frame body')
+    const old = bind(previous, 'old')
     send(document.body, 'down', 0)
-    send(frame.contentDocument.body, 'down', 0)
-    send(frame.contentDocument.body, 'move', 10)
+    send(previous, 'down', 0)
+    send(previous, 'move', 10)
     await new Promise((resolve) => {
       frame.onload = resolve
       frame.srcdoc = '<body></body>'
     })
-    const pad = frame.contentDocument.body
+    const pad = frame.contentDocument?.body
+    if (!pad) throw new Error('Missing replacement frame body')
     const current = bind(pad, 'current')
     old.destroy()
     send(pad, 'down', 0)
@@ -509,7 +542,7 @@ for (const engine of [firefox, webkit]) {
   }
   await mkdir(cache, { recursive: true })
   const home = await mkdtemp(resolve(cache, 'gesture-profile-'))
-  let browser
+  let browser: Browser | undefined
   try {
     for (const directory of [
       'Downloads',
@@ -521,7 +554,7 @@ for (const engine of [firefox, webkit]) {
     browser = await engine.launch({ env: { ...process.env, HOME: home, CFFIXED_USER_HOME: home } })
     for (const check of eventChecks) {
       const page = await browser.newPage({ offline: true, viewport: { width: 390, height: 844 } })
-      const errors = []
+      const errors: string[] = []
       page.on('pageerror', (e) => errors.push(e.message))
       await page.setContent('<main></main>')
       await page.addScriptTag({ content: bundle.code })

@@ -1,5 +1,24 @@
 import assert from 'node:assert/strict'
 
+import type { SortableOptions } from '../../packages/dnd/src/index.ts'
+import type { DndDriver } from '../../tools/test-dnd.ts'
+import type { LogEntry } from './main.ts'
+
+function measurements(entries: LogEntry[]) {
+  return entries.map((entry) => {
+    assert.ok(Array.isArray(entry))
+    const [index, top, reads] = entry
+    assert.ok(typeof index === 'number' && typeof top === 'number' && typeof reads === 'number')
+    return [index, top, reads] as const
+  })
+}
+
+declare const window: Window & {
+  dnd: typeof import('./main.ts')
+  fix(): void
+  disableTarget(): void
+}
+
 export async function regressions({
   page,
   rows,
@@ -12,13 +31,13 @@ export async function regressions({
   key,
   order,
   trace,
-}) {
-  const failures = []
-  const check = async (name, run) => {
+}: DndDriver & { rows: string; board: string; tree: string }) {
+  const failures: string[] = []
+  const check = async (name: string, run: () => Promise<void>) => {
     try {
       await run()
     } catch (e) {
-      failures.push(`${name} ${e.message}`)
+      failures.push(`${name} ${e instanceof Error ? e.message : String(e)}`)
     }
   }
   const focus = () => page.locator('#a>div').first().focus()
@@ -29,7 +48,7 @@ export async function regressions({
   }
   const clean = async () =>
     assert.equal(await page.locator('[data-bd-preview], [data-bd-placeholder]').count(), 0)
-  const fresh = async (html) => {
+  const fresh = async (html: string) => {
     await setup(html)
     await page.evaluate(() => window.dnd.destroy())
   }
@@ -40,31 +59,31 @@ export async function regressions({
       <div class="row">A</div><div data-include>B</div><div class="row">C</div>
     </section>`)
     await page.evaluate(() => {
-      const list = document.querySelector('#a')
+      const list = window.dnd.element('#a')
       window.dnd.sortable(list, {
         mode: 'controlled',
         items: ':scope.row:not(.excluded), [data-include]',
         autoScroll: false,
-        onMove: (_, drop) => window.dnd.log.push(drop.index),
+        onMove: (_, drop) => window.dnd.log.push(drop?.index ?? null),
         onDrop: (drop) => window.dnd.log.push([drop.indices[0], drop.index]),
       })
     })
     await down()
     await page.mouse.move(60, 91)
     await page.locator('#a').evaluate((list) => {
-      list.querySelector('[data-include]').removeAttribute('data-include')
+      window.dnd.element('[data-include]', list).removeAttribute('data-include')
     })
     await page.mouse.move(60, 92)
     await page.locator('#a').evaluate((list) => {
-      list.prepend(list.lastElementChild)
+      list.prepend(window.dnd.element(':scope > :last-child', list))
       const extra = document.createElement('div')
       extra.className = 'row'
       list.append(extra)
     })
     await page.mouse.move(60, 93)
     await page.locator('#a').evaluate((list) => {
-      list.firstElementChild.remove()
-      list.lastElementChild.classList.add('excluded')
+      window.dnd.element(':scope > :first-child', list).remove()
+      window.dnd.element(':scope > :last-child', list).classList.add('excluded')
     })
     await page.mouse.move(60, 94)
     await up()
@@ -76,14 +95,15 @@ export async function regressions({
       `<section id="a" style="height:160px;overflow:auto">${'<div data-row>A</div>'.repeat(500)}</section>`,
     )
     await page.evaluate(() => {
-      const list = document.querySelector('#a')
+      const list = window.dnd.element('#a')
       let matches = 0
       for (const row of list.children) {
-        const test = row.matches.bind(row)
-        row.matches = (selector) => {
-          matches++
-          return test(selector)
-        }
+        row.matches = new Proxy(row.matches, {
+          apply(test, element: Element, [selector]: [string]) {
+            matches++
+            return test.call(element, selector)
+          },
+        })
       }
       window.dnd.sortable(list, {
         mode: 'controlled',
@@ -93,6 +113,7 @@ export async function regressions({
           matches = 0
         },
         onMove(_, drop) {
+          if (!drop) throw new Error('Expected a drop proposal')
           window.dnd.log.push([drop.index, matches])
           matches = 0
         },
@@ -107,10 +128,17 @@ export async function regressions({
     await up()
     const moves = await trace()
     assert.deepEqual(
-      moves.map(([index]) => index),
+      moves.map((entry) => {
+        assert.ok(Array.isArray(entry))
+        return entry[0]
+      }),
       [2, 500, 500],
     )
-    assert.ok(moves[0][1] < 20, JSON.stringify(moves))
+    const first = moves[0]
+    assert.ok(
+      Array.isArray(first) && typeof first[1] === 'number' && first[1] < 20,
+      JSON.stringify(moves),
+    )
     await clean()
   })
   await check('automatic drops still detect a reordered tail during async approval', async () => {
@@ -119,7 +147,10 @@ export async function regressions({
     await page.mouse.move(60, 26)
     await up()
     await page.locator('#a').evaluate((list) => {
-      list.insertBefore(list.lastElementChild, list.children[1])
+      list.insertBefore(
+        window.dnd.element(':scope > :last-child', list),
+        window.dnd.element(':scope > :nth-child(2)', list),
+      )
       window.dnd.resolveDrop()
     })
     assert.deepEqual(await trace(), ['stale'])
@@ -131,7 +162,7 @@ export async function regressions({
       `<section id="a" style="height:160px;overflow:auto">${'<div>A</div>'.repeat(500)}</section>`,
     )
     await page.evaluate(() => {
-      const list = document.querySelector('#a')
+      const list = window.dnd.element('#a')
       let reads = 0
       for (const item of list.children) {
         const measure = item.getBoundingClientRect.bind(item)
@@ -143,7 +174,8 @@ export async function regressions({
       window.dnd.sortable(list, {
         autoScroll: false,
         onMove(_, drop) {
-          const line = document.querySelector('[data-bd-placeholder]')
+          if (!drop) throw new Error('Expected a drop proposal')
+          const line = window.dnd.element('[data-bd-placeholder]')
           window.dnd.log.push([drop.index, line.getBoundingClientRect().top, reads])
           reads = 0
         },
@@ -156,7 +188,7 @@ export async function regressions({
     await down()
     await page.mouse.move(60, 90)
     await page.locator('#a').evaluate((list) => {
-      list.children[1].style.height = '80px'
+      window.dnd.element(':scope > :nth-child(2)', list).style.height = '80px'
     })
     await page.mouse.move(60, 91)
     await page.locator('#a').evaluate((list) => {
@@ -166,8 +198,9 @@ export async function regressions({
     })
     await page.mouse.move(60, 72)
     await up()
-    const moves = await trace()
-    assert.equal(moves.pop(), 5)
+    const entries = await trace()
+    assert.equal(entries.pop(), 5)
+    const moves = measurements(entries)
     assert.deepEqual(
       moves.map(([index, top]) => [index, top]),
       [
@@ -188,7 +221,7 @@ export async function regressions({
     await lift()
     await key('Home')
     await key('Escape')
-    const moves = await trace()
+    const moves = measurements(await trace())
     assert.deepEqual(
       moves.map(([index, top]) => [index, top]),
       [
@@ -209,17 +242,18 @@ export async function regressions({
       await fresh(board)
       await page.evaluate(() => {
         const { sortable, log } = window.dnd
-        let first
-        sortable(document.querySelector('#a'), {
+        let first: HTMLElement | undefined
+        sortable(window.dnd.element('#a'), {
           group: 'board',
           autoScroll: false,
           onMove(_, drop) {
-            const line = document.querySelector('[data-bd-placeholder]')
+            if (!drop) throw new Error('Expected a drop proposal')
+            const line = window.dnd.element('[data-bd-placeholder]')
             first ??= line
             log.push([drop.index, line === first, line.getBoundingClientRect().top])
           },
         })
-        sortable(document.querySelector('#b'), {
+        sortable(window.dnd.element('#b'), {
           group: 'board',
           insert(_, rects) {
             log.push(rects.map((r) => r.height))
@@ -239,7 +273,7 @@ export async function regressions({
       await page.mouse.move(60, 95)
       await page.mouse.move(60, 96)
       await page.locator('#a').evaluate((el) => {
-        el.children[1].style.height = '48px'
+        window.dnd.element(':scope > :nth-child(2)', el).style.height = '48px'
       })
       await page.mouse.move(60, 97)
       await page.mouse.move(280, 25)
@@ -273,10 +307,11 @@ export async function regressions({
     await fresh(`<style>[data-bd-placeholder]{transition:top 1s}</style>${rows}`)
     await page.evaluate(() => {
       const { sortable, log } = window.dnd
-      sortable(document.querySelector('#a'), {
+      sortable(window.dnd.element('#a'), {
         autoScroll: false,
         onMove(_, drop) {
-          const line = document.querySelector('[data-bd-placeholder]')
+          if (!drop) throw new Error('Expected a drop proposal')
+          const line = window.dnd.element('[data-bd-placeholder]')
           log.push([
             drop.index,
             line.getBoundingClientRect().top,
@@ -302,14 +337,15 @@ export async function regressions({
       await fresh('<section id="a"><div>A</div><div>B</div><div>C</div><div>D</div></section>')
       await page.evaluate(() => {
         const { sortable, log } = window.dnd
-        sortable(document.querySelector('#a'), {
+        sortable(window.dnd.element('#a'), {
           autoScroll: false,
           accept(drop) {
             drop.index = 3
             return true
           },
           onMove(_, drop) {
-            const line = document.querySelector('[data-bd-placeholder]')
+            if (!drop) throw new Error('Expected a drop proposal')
+            const line = window.dnd.element('[data-bd-placeholder]')
             log.push([drop.index, line.getBoundingClientRect().top])
           },
           onDrop: (drop) => log.push(drop.index),
@@ -328,21 +364,28 @@ export async function regressions({
       assert.equal(await order(), 'BCAD')
       await clean()
     })
-  const redirectedTree = async (index) => {
+  const redirectedTree = async (index: number) => {
     await fresh(
       '<section id="a"><div data-depth="0">A</div><div data-depth="1">B</div><div data-depth="0">C</div></section>',
     )
     await page.evaluate((index) => {
       const { sortable, log } = window.dnd
-      sortable(document.querySelector('#a'), {
+      sortable(window.dnd.element('#a'), {
         layout: 'tree',
         accept(drop) {
           drop.index = index
           return true
         },
         onMove(_, drop) {
-          const line = document.querySelector('[data-bd-placeholder]')
-          log.push(drop ? [drop.index, drop.depth, line.getBoundingClientRect().left] : null)
+          log.push(
+            drop
+              ? [
+                  drop.index,
+                  drop.depth,
+                  window.dnd.element('[data-bd-placeholder]').getBoundingClientRect().left,
+                ]
+              : null,
+          )
         },
         onDrop: (drop) => log.push([drop.index, drop.depth]),
         onCancel: (event) => log.push(event.reason),
@@ -387,16 +430,19 @@ export async function regressions({
     await check(`throwing ${hook} releases the document`, async () => {
       await fresh(rows)
       await page.evaluate((hook) => {
-        const a = document.querySelector('#a')
+        const a = window.dnd.element('#a')
         const fail = () => {
           throw new Error(`fault:${hook}`)
         }
         let armed = false
-        const options = {
+        const options: SortableOptions = {
           selected: hook === 'selected' ? fail : () => true,
           canDrag: (row) =>
             hook === 'canDrag' && armed && row.textContent === 'B' ? fail() : true,
-          onCancel: (e) => window.dnd.log.push(`${e.reason}:${e.error.message}`),
+          onCancel: (e) =>
+            window.dnd.log.push(
+              `${e.reason}:${e.error instanceof Error ? e.error.message : String(e.error)}`,
+            ),
         }
         if (hook === 'count' || hook === 'index')
           options.virtual = {
@@ -407,6 +453,7 @@ export async function regressions({
         window.dnd.sortable(a, options)
         armed = true
         const other = a.cloneNode(true)
+        if (!(other instanceof HTMLElement)) throw new Error('Expected a cloned list')
         other.id = 'other'
         document.body.append(other)
         window.dnd.sortable(other)
@@ -435,8 +482,8 @@ export async function regressions({
       await key('End')
       await key('Enter')
       await page.evaluate(() => {
-        document.querySelector('#a>div:nth-child(2)').dataset.depth = '0'
-        document.querySelector('#a>div:nth-child(3)').dataset.depth = '1'
+        window.dnd.element('#a>div:nth-child(2)').dataset.depth = '0'
+        window.dnd.element('#a>div:nth-child(3)').dataset.depth = '1'
         window.dnd.resolveDrop()
       })
       assert.equal(await order(), 'ABCD')
@@ -450,13 +497,13 @@ export async function regressions({
         await fresh(board)
         await page.evaluate((accepted) => {
           const { sortable, log } = window.dnd
-          sortable(document.querySelector('#a'), {
+          sortable(window.dnd.element('#a'), {
             group: 'cards',
             selected: (item) => item.textContent !== 'B',
             copy: (e) => e.altKey,
             onCancel: (e) => log.push(e.reason),
           })
-          sortable(document.querySelector('#b'), {
+          sortable(window.dnd.element('#b'), {
             group: 'cards',
             accept: (e) => e.copy === (accepted === 'copy'),
             onDrop: (e) => log.push(e.copy ? 'copy' : 'move'),
@@ -500,7 +547,7 @@ export async function regressions({
       await fresh(rows)
       await page.evaluate((hook) => {
         const { log, sortable } = window.dnd
-        const binding = sortable(document.querySelector('#a'), {
+        const binding = sortable(window.dnd.element('#a'), {
           copy: true,
           [hook]() {
             binding.cancel()
@@ -521,7 +568,7 @@ export async function regressions({
   await check('custom copy preserves tree descendants', async () => {
     await fresh(tree)
     await page.evaluate(() => {
-      window.dnd.sortable(document.querySelector('#a'), {
+      window.dnd.sortable(window.dnd.element('#a'), {
         layout: 'tree',
         copy: (e) => e.altKey,
         clone: (item) => {
@@ -548,7 +595,7 @@ export async function regressions({
     await move(260, 125)
     await up()
     await page.evaluate(() => {
-      document.querySelector('#b>div:last-child').dataset.depth = '0'
+      window.dnd.element('#b>div:last-child').dataset.depth = '0'
       window.dnd.resolveDrop()
     })
     assert.deepEqual(await trace(), ['stale'])
@@ -559,15 +606,15 @@ export async function regressions({
     await fresh('<section id="files"><span></span></section>')
     const result = await page.evaluate(() => {
       const { fileDrop, log } = window.dnd
-      const host = document.querySelector('#files')
-      const child = host.firstElementChild
+      const host = window.dnd.element('#files')
+      const child = window.dnd.element(':scope > :first-child', host)
       const files = new DataTransfer()
       files.items.add(new File(['abc'], 'a.txt', { type: 'text/plain' }))
-      const fire = (el, type) =>
+      const fire = (el: HTMLElement, type: string) =>
         el.dispatchEvent(
           new DragEvent(type, { dataTransfer: files, cancelable: true, bubbles: true }),
         )
-      const active = (flag) => log.push(flag ? 'active' : 'inactive')
+      const active = (flag: boolean) => log.push(flag ? 'active' : 'inactive')
       fileDrop(host, {
         onFiles: () => log.push('parent'),
         onActive: active,
@@ -599,7 +646,7 @@ export async function regressions({
     await fresh(board)
     await page.evaluate(() => {
       const { sortable, log } = window.dnd
-      const a = document.querySelector('#a')
+      const a = window.dnd.element('#a')
       a.dataset.count = '4'
       const source = sortable(a, {
         group: 'virtual',
@@ -607,7 +654,7 @@ export async function regressions({
         virtual: { count: () => Number(a.dataset.count), index: () => 0, size: 40 },
         onCancel: ({ reason }) => log.push(reason),
       })
-      sortable(document.querySelector('#b'), { group: 'virtual', onDrop: () => log.push('drop') })
+      sortable(window.dnd.element('#b'), { group: 'virtual', onDrop: () => log.push('drop') })
       window.fix = () =>
         source.update({
           virtual: {
@@ -636,12 +683,12 @@ export async function regressions({
     await fresh(board)
     await page.evaluate(() => {
       const { sortable, log } = window.dnd
-      sortable(document.querySelector('#a'), {
+      sortable(window.dnd.element('#a'), {
         group: 'copy',
         copy: (e) => e.altKey,
         onCancel: (e) => log.push(e.reason),
       })
-      const target = sortable(document.querySelector('#b'), {
+      const target = sortable(window.dnd.element('#b'), {
         group: 'copy',
         accept: (e) => e.copy,
         onDrop: () => new Promise(() => {}),
@@ -661,8 +708,8 @@ export async function regressions({
       await fresh(board)
       await page.evaluate((validDepths) => {
         const { sortable, log } = window.dnd
-        const a = document.querySelector('#a')
-        a.children[1].dataset.depth = validDepths ? '1' : '3'
+        const a = window.dnd.element('#a')
+        window.dnd.element(':scope > :nth-child(2)', a).dataset.depth = validDepths ? '1' : '3'
         sortable(a, {
           layout: 'tree',
           group: 'tree',
@@ -676,7 +723,7 @@ export async function regressions({
               }
             : {}),
         })
-        sortable(document.querySelector('#b'), {
+        sortable(window.dnd.element('#b'), {
           group: 'tree',
           layout: 'tree',
           onDrop: () => log.push('drop'),

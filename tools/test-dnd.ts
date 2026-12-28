@@ -1,9 +1,38 @@
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { chromium } from 'playwright-core'
+import { chromium, type Page } from 'playwright-core'
 import { build } from 'vite'
-import { regressions } from '../tests/dnd-browser/regressions.mjs'
-import { touchHandles } from '../tests/dnd-browser/touch-handles.mjs'
+import { regressions } from '../tests/dnd-browser/regressions.ts'
+import { touchHandles } from '../tests/dnd-browser/touch-handles.ts'
+
+type Fixture = typeof import('../tests/dnd-browser/main.ts')
+// Only data crosses the Playwright boundary. Callbacks are installed inside the page.
+type MountOptions = Pick<
+  Parameters<Fixture['mount']>[0],
+  | 'multiple'
+  | 'reject'
+  | 'failure'
+  | 'pending'
+  | 'group'
+  | 'layout'
+  | 'items'
+  | 'touchAxis'
+  | 'touchHandle'
+  | 'handle'
+  | 'autoScroll'
+> & { copy?: boolean; virtual?: { count: number; size: number } }
+declare const window: Window & { dnd: Fixture; clicked: number }
+
+export interface DndDriver {
+  page: Page
+  setup(html: string, options?: MountOptions): Promise<void>
+  down(x?: number, y?: number): Promise<void>
+  move(x: number, y: number): Promise<void>
+  up(): Promise<void>
+  key(key: string): Promise<void>
+  order(id?: string): Promise<string | null>
+  trace(): Promise<Fixture['log']>
+}
 
 // Bundle in memory, with no shared output directory, server or fixed port.
 const result = await build({
@@ -14,19 +43,22 @@ const result = await build({
     lib: { entry: 'tests/dnd-browser/main.ts', name: 'dnd', formats: ['iife'] },
   },
 })
-const chunk = (Array.isArray(result) ? result[0] : result).output.find((c) => c.type === 'chunk')
+const bundle = Array.isArray(result) ? result[0] : result
+assert.ok(bundle && 'output' in bundle, 'Expected a Vite build output')
+const chunk = bundle.output.find((c) => c.type === 'chunk')
+assert.ok(chunk, 'Expected a DND fixture script')
 const browser = await chromium.launch(
   process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' },
 )
 try {
   const page = await browser.newPage({ hasTouch: true, viewport: { width: 840, height: 660 } })
-  const errors = []
+  const errors: string[] = []
   page.on('pageerror', (e) => {
     console.error(e)
     errors.push(e.message)
   })
   page.setDefaultTimeout(4000)
-  const setup = async (html, options = {}) => {
+  const setup = async (html: string, options: MountOptions = {}) => {
     await page.goto('about:blank')
     await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width"><style>
  body{margin:20px;display:flex;gap:30px}
@@ -42,7 +74,7 @@ try {
     await page.mouse.move(x, y)
     await page.mouse.down()
   }
-  const move = async (x, y) => page.mouse.move(x, y, { steps: 4 })
+  const move = async (x: number, y: number) => page.mouse.move(x, y, { steps: 4 })
   const up = async () => page.mouse.up()
   await setup(rows)
   await down()
@@ -98,13 +130,13 @@ try {
   assert.deepEqual(await trace(), ['destroy'])
 
   await setup(rows)
-  const key = (key) => page.keyboard.press(key)
+  const key = (key: string) => page.keyboard.press(key)
   await page.locator('#a>div').first().focus()
   await key('Space')
   await key('ArrowDown')
   await key('Enter')
   assert.equal(await order(), 'BAC')
-  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'A')
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'A')
   await key('Enter')
   await key('Home')
   await key('Escape')
@@ -176,11 +208,11 @@ try {
   await setup(windowed, { virtual: { count: 1000, size: 40 }, items: 'div' })
   await down()
   await move(60, 136)
-  await page.waitForFunction(() => document.querySelector('#a').scrollTop >= 200)
+  await page.waitForFunction(() => window.dnd.element('#a').scrollTop >= 200)
   await up()
   const log = await trace()
   assert.equal(log[0], 'source:0')
-  assert.ok(Number(log[1].split(':')[1]) >= 8)
+  assert.ok(typeof log[1] === 'string' && Number(log[1].split(':')[1]) >= 8)
   const top = await page.locator('#a').evaluate((el) => el.scrollTop)
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
@@ -200,8 +232,8 @@ try {
       data.items.add(new File(['hello'], 'a.txt', { type: 'text/plain' }))
       data.items.add(new File(['x'], 'b.csv', { type: 'text/csv' }))
       return ['dragover', 'drop'].map((type) =>
-        document
-          .querySelector('#files')
+        window.dnd
+          .element('#files')
           .dispatchEvent(new DragEvent(type, { cancelable: true, dataTransfer: data })),
       )
     })
@@ -212,7 +244,7 @@ try {
 
   const cdp = await page.context().newCDPSession(page)
   await setup('<section id="files"></section>')
-  for (const type of ['dragEnter', 'dragOver', 'drop']) {
+  for (const type of ['dragEnter', 'dragOver', 'drop'] as const) {
     await cdp.send('Input.dispatchDragEvent', {
       type,
       x: 80,
@@ -221,11 +253,16 @@ try {
     })
   }
   assert.deepEqual(await trace(), ['upload.txt'])
-  const touch = async (x, y, type = 'touchMove') =>
-    cdp.send('Input.dispatchTouchEvent', {
+  const touch = async (
+    x: number,
+    y: number,
+    type: 'touchStart' | 'touchMove' | 'touchEnd' = 'touchMove',
+  ) => {
+    await cdp.send('Input.dispatchTouchEvent', {
       type,
       touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }],
     })
+  }
   await setup(rows, { touchAxis: 'y' })
   await touch(55, 40, 'touchStart')
   await touch(55, 65)
@@ -245,7 +282,7 @@ try {
       ['mouseMoved', 60, 1],
       ['mouseMoved', 130, 1],
       ['mouseReleased', 130, 0],
-    ]) {
+    ] as const) {
       await cdp.send('Input.dispatchMouseEvent', {
         type,
         x: 60,
@@ -274,7 +311,7 @@ try {
   await setup(rows, { handle: '.grip' })
   await page.evaluate(
     () =>
-      (document.querySelector('#a>div').innerHTML =
+      (window.dnd.element('#a>div').innerHTML =
         '<span class="grip" style="display:block">A</span>'),
   )
   await down(45, 26)

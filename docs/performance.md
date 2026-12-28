@@ -4,7 +4,7 @@
 
 2026-12-27 在同一台 macOS arm64 电脑上对比 [dev.3](https://github.com/RunWorldZBL/better-drag/commit/d137f3b7ad88811d8c305665723cc8940c6c00f7) 与 [dev.4](https://github.com/RunWorldZBL/better-drag/commit/26f545c4ae2a96da646c486cb78a448e5ad3a916)。Node v24.21.0，Chrome 159.0.8154.113。正文的每个箭头均为同一次配对测试的前后值。[上版报告](https://github.com/RunWorldZBL/better-drag/blob/d137f3b7ad88811d8c305665723cc8940c6c00f7/docs/performance.md)使用另一轮测试，不混用其中的百分位。
 
-本轮重点是多个元素已经绑定 `gestures()`，同时只有一个活动手势。原实现的每次松手都要经过每一份绑定的窗口回调。现在先按触点找到接收者，固定本次事件的分发顺序，再由浏览器逐个调用。新按下和已结束的触点即便复用编号也不会共享旧终点。原生回调之间仍可执行微任务。见[顺序说明](gestures.md#web-移动事件顺序)与[回归用例](../tests/gesture-browser/reentry.mjs)。
+本轮重点是多个元素已经绑定 `gestures()`，同时只有一个活动手势。原实现的每次松手都要经过每一份绑定的窗口回调。现在先按触点找到接收者，固定本次事件的分发顺序，再由浏览器逐个调用。新按下和已结束的触点即便复用编号也不会共享旧终点。原生回调之间仍可执行微任务。见[顺序说明](gestures.md#web-移动事件顺序)与[回归用例](../tests/gesture-browser/reentry.ts)。
 
 ## 单独测量手势松手
 

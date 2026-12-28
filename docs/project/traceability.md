@@ -68,7 +68,7 @@
 
 2026-12-27 · [松手成本与回调规则](https://github.com/RunWorldZBL/better-drag/issues/66) · [完整复测](https://github.com/RunWorldZBL/better-drag/issues/68) · [配套官网](https://github.com/RunWorldZBL/better-drag-docs/issues/58)
 
-应用可能在旧事件回调中立即重新按下。旧事件只能结束原来的输入，不能把旧终点发给新手势。以[手势说明](../gestures.md#web-移动事件顺序)和[浏览器回归](../../tests/gesture-browser/reentry.mjs)核对同号、嵌套、独立多指、失捕、双击等待和清理。对照使用 [dev.3 主线](https://github.com/RunWorldZBL/better-drag/commit/d137f3b7ad88811d8c305665723cc8940c6c00f7)。创建、销毁与松手分别有[验收门槛](../performance-gates.md)，不接受用移动性能代替这三项。
+应用可能在旧事件回调中立即重新按下。旧事件只能结束原来的输入，不能把旧终点发给新手势。以[手势说明](../gestures.md#web-移动事件顺序)和[浏览器回归](../../tests/gesture-browser/reentry.ts)核对同号、嵌套、独立多指、失捕、双击等待和清理。对照使用 [dev.3 主线](https://github.com/RunWorldZBL/better-drag/commit/d137f3b7ad88811d8c305665723cc8940c6c00f7)。创建、销毁与松手分别有[验收门槛](../performance-gates.md)，不接受用移动性能代替这三项。
 
 [独立手机复验页](https://github.com/RunWorldZBL/better-drag-docs/issues/59)辅助记录真实输入、帧间隔、压力、交接与打断。机器结果不得替代真实设备、主观手感或读屏结论。
 

@@ -1,6 +1,27 @@
 import assert from 'node:assert/strict'
 
-export async function touchHandles({ page, setup, touch, order, trace, key, down, move, up }) {
+import type { DndDriver } from '../../tools/test-dnd.ts'
+
+type Fixture = typeof import('./main.ts')
+declare const window: Window & {
+  dnd: Fixture
+  cardBinding: ReturnType<Fixture['draggable']>
+  clearLists(): void
+}
+
+export async function touchHandles({
+  page,
+  setup,
+  touch,
+  order,
+  trace,
+  key,
+  down,
+  move,
+  up,
+}: DndDriver & {
+  touch(x: number, y: number, type?: 'touchStart' | 'touchEnd'): Promise<void>
+}) {
   const column = `<style>
     #a{height:120px;overflow:auto}
     .grip{display:block;float:right;width:40px;height:40px}
@@ -8,19 +29,19 @@ export async function touchHandles({ page, setup, touch, order, trace, key, down
   </style><section id="a">${[...'ABCDEF']
     .map((text) => `<div><span class="grip"><i></i></span>${text}</div>`)
     .join('')}</section>`
-  const swipe = async (x, from, to) => {
+  const swipe = async (x: number, from: number, to: number) => {
     await touch(x, from, 'touchStart')
     await touch(x, from + Math.sign(to - from) * 7)
     await touch(x, (from + to) / 2)
     await touch(x, to)
     await touch(x, to, 'touchEnd')
   }
-  const options = { touchHandle: '.grip', autoScroll: false }
+  const options = { touchHandle: '.grip', autoScroll: false } as const
   await setup(column, options)
   await swipe(60, 125, 30)
   assert.deepEqual(await trace(), [], 'touching row text must not activate a drag')
   assert.equal(await order(), 'ABCDEF')
-  await page.waitForFunction(() => document.querySelector('#a').scrollTop > 0)
+  await page.waitForFunction(() => window.dnd.element('#a').scrollTop > 0)
 
   await setup(column, { ...options, touchHandle: ':scope > .grip' })
   await swipe(200, 40, 135)
@@ -36,29 +57,29 @@ export async function touchHandles({ page, setup, touch, order, trace, key, down
   await key('ArrowDown')
   await key('Enter')
   assert.equal(await order(), 'ACBDEF')
-  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'C')
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'C')
 
   await setup(column, { ...options, touchAxis: 'x' })
   await swipe(200, 125, 30)
   assert.deepEqual(await trace(), [])
-  await page.waitForFunction(() => document.querySelector('#a').scrollTop > 0)
+  await page.waitForFunction(() => window.dnd.element('#a').scrollTop > 0)
 
   // A grip can arrive after the card and its enclosing toolbar.
   await setup(`<div id="card" style="height:80px"><div style="height:40px"></div><footer></footer></div>
     <aside id="target" style="position:absolute;top:120px;left:20px;width:200px;height:80px"></aside>`)
   await page.evaluate(() => {
     const { draggable, dropZone, log } = window.dnd
-    const card = document.querySelector('#card')
+    const card = window.dnd.element('#card')
     window.cardBinding = draggable(card, {
       touchHandle: '.grip',
       touchAxis: 'y',
       onStart: ({ input }) => log.push(input),
     })
-    dropZone(document.querySelector('#target'), { onDrop: () => log.push('drop') })
-    card.querySelector('footer').innerHTML =
+    dropZone(window.dnd.element('#target'), { onDrop: () => log.push('drop') })
+    window.dnd.element('footer', card).innerHTML =
       '<span class="grip" style="display:block;height:40px"></span>'
   })
-  const state = (selector) =>
+  const state = (selector: string) =>
     page
       .locator(selector)
       .evaluateAll((els) => els.map((el) => [el.style.touchAction, el.getAttribute('tabindex')]))
@@ -104,16 +125,16 @@ export async function touchHandles({ page, setup, touch, order, trace, key, down
   // Attribute changes can move the grip without replacing any child.
   await setup(column, options)
   await page.evaluate(() => {
-    const row = document.querySelector('#a>div')
-    row.querySelector('span').removeAttribute('class')
-    row.querySelector('i').classList.add('grip')
+    const row = window.dnd.element('#a>div')
+    window.dnd.element('span', row).removeAttribute('class')
+    window.dnd.element('i', row).classList.add('grip')
   })
   assert.deepEqual(await state('#a>div:first-child :is(span, i)'), [
     ['', null],
     ['none', null],
   ])
   await page.evaluate(() => {
-    const row = document.querySelector('#a>div')
+    const row = window.dnd.element('#a>div')
     row.dataset.locked = 'true'
   })
   assert.deepEqual(await state('#a>div:first-child, #a>div:first-child i'), [
@@ -151,7 +172,7 @@ export async function touchHandles({ page, setup, touch, order, trace, key, down
       <span class="desk">Task</span>
       <span class="grip" tabindex="-1" style="user-select:all;touch-action:pan-x!important"></span>
     </div></article><article id="b"></article>`)
-    const styles = (id) =>
+    const styles = (id: string) =>
       page
         .locator(`#${id} div, #${id} span`)
         .evaluateAll((nodes) =>
@@ -165,20 +186,21 @@ export async function touchHandles({ page, setup, touch, order, trace, key, down
     await page.evaluate((copy) => {
       const { sortable } = window.dnd
       const options = { group: 'tasks', touchHandle: '.grip' }
-      const source = sortable(document.querySelector('#a'), {
+      const source = sortable(window.dnd.element('#a'), {
         ...options,
         copy: Boolean(copy),
         ...(copy === 'custom'
           ? {
               clone: (el) => {
                 const clone = el.cloneNode(true)
+                if (!(clone instanceof HTMLElement)) throw new Error('Expected a cloned item')
                 clone.dataset.key = 'new'
                 return clone
               },
             }
           : {}),
       })
-      const target = sortable(document.querySelector('#b'), {
+      const target = sortable(window.dnd.element('#b'), {
         ...options,
         handle: '.desk',
         touchAxis: 'x',
@@ -224,10 +246,10 @@ export async function touchHandles({ page, setup, touch, order, trace, key, down
 
   await setup(column, options)
   await page.evaluate(() => {
-    const item = document.querySelector('#a>div')
+    const item = window.dnd.element('#a>div')
     item.setAttribute('tabindex', '00')
     item.style.userSelect = 'text'
-    const grip = item.querySelector('.grip')
+    const grip = window.dnd.element('.grip', item)
     grip.style.setProperty('touch-action', 'none', 'important')
     grip.style.userSelect = 'all'
     grip.tabIndex = 3
