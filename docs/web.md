@@ -1,6 +1,6 @@
 # Web、React 与自绘表面
 
-[首页](../README.zh-CN.md) · [手势与变换](gestures.md) · [拖放与排序](dnd.md) · [React Native](native.md) · [调试与预览](tools.md)
+[首页](../README.md) · [手势与变换](gestures.md) · [拖放与排序](dnd.md) · [React Native](native.md) · [调试与预览](tools.md)
 
 ## 从一次输入到提交
 

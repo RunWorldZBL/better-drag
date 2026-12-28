@@ -71,7 +71,8 @@ manifest.exports['./dist/*'] = './dist/*'
 checkSize(sizes)
 const revision = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
 copyFileSync('LICENSE', join(stage, 'LICENSE'))
-for (const file of ['README.md', 'README.zh-CN.md']) {
+const readmes = ['README.md', 'README.en.md']
+for (const file of readmes) {
   const readme = readFileSync(file, 'utf8')
     // Keep the label and destination of linked README art without adding
     // images to the install or fetching remote media when reading locally.
@@ -111,8 +112,7 @@ const dirty = Boolean(
       'pnpm-lock.yaml',
       'tsconfig.json',
       'LICENSE',
-      'README.md',
-      'README.zh-CN.md',
+      ...readmes,
     ],
     { encoding: 'utf8' },
   ).trim(),

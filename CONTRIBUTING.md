@@ -40,6 +40,6 @@ Use the versions and setup in [Environment](docs/environment.md). With Node 24.2
 ./tools/dev check
 ```
 
-For runtime or browser changes, follow [the complete checks](README.md#build-and-verify). See [native checks](docs/native.md) for platform-specific work. Add a focused regression test for the behavior you change. Include cleanup, keyboard use and cancellation when they apply.
+For runtime or browser changes, follow [the complete checks](README.en.md#build-and-verify). See [native checks](docs/native.md) for platform-specific work. Add a focused regression test for the behavior you change. Include cleanup, keyboard use and cancellation when they apply.
 
 Open a small PR against `main`. Link its issue and describe the user-visible outcome, the before and after behavior, the checks you ran and what remains untested. See the [glossary](GLOSSARY.md), [architecture](docs/architecture.md) and [workflow](docs/agents/workflow.md). Maintainers handle the project board and release steps.

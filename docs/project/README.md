@@ -1,6 +1,6 @@
 # Better Drag 项目索引
 
-**当前阶段**　首个稳定版本为 [better-drag@1.0.0](https://www.npmjs.com/package/better-drag/v/1.0.0)。库和官网源码以 MIT 许可开放。查看[安装与快速开始](../../README.zh-CN.md#快速开始)、[版本记录](../changes.md)和[验证范围](../verification.md)。
+**当前阶段**　首个稳定版本为 [better-drag@1.0.0](https://www.npmjs.com/package/better-drag/v/1.0.0)。库和官网源码以 MIT 许可开放。查看[安装与快速开始](../../README.md#快速开始)、[版本记录](../changes.md)和[验证范围](../verification.md)。
 
 | 要解决的问题 | 入口 |
 | --- | --- |

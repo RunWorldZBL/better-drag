@@ -2,6 +2,8 @@
 
 [维护者看板（需权限）](https://github.com/users/RunWorldZBL/projects/4/views/2) · [库主规格](https://github.com/RunWorldZBL/better-drag/issues/1) · [官网主规格](https://github.com/RunWorldZBL/better-drag-docs/issues/1) · [验收方法](../verification.md)
 
+**2026-12-28 · 库仓默认显示简体中文**　[工单 #85](https://github.com/RunWorldZBL/better-drag/issues/85) · [仓库检查](../../tests/repository.test.ts) · [安装包检查](../../tools/test-package.ts)。GitHub 首页无法按浏览器语言选择 README，默认展示[简体中文](../../README.md)，顶部可切换到[英文](../../README.en.md)。[原中文地址](../../README.zh-CN.md)保留导航。官网仍按 Q39 选择语言。
+
 **2026-12-28 · [Git 提交规范](../agents/git-commits.md)**　[工单 #83](https://github.com/RunWorldZBL/better-drag/issues/83) · [回归测试](../../tests/commit-title.test.ts)。本地提交、PR 与合并标题使用同一规则，保留原始历史和已核对的锁文件。
 
 **2026-12-28 · 正式版入口**　[工单 #76](https://github.com/RunWorldZBL/better-drag/issues/76) · [GitHub Release](https://github.com/RunWorldZBL/better-drag/releases/tag/v1.0.0)。两个起步项目是标签之后补充的独立示例，来源提交与 SHA-256 以发布说明及附件为准。旧标签和 npm 包保持不动。下载两个 ZIP 和 `SHA256SUMS.txt`，运行 `shasum -a 256 -c SHA256SUMS.txt`，分别解压执行 `npm ci` 和 `npm run build`。切换 [TypeScript](../../examples/starters/typescript/README.md) 和 [React](../../examples/starters/react/README.md) 的交接模式，复验一次拖动与松手再拖。
