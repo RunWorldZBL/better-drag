@@ -1,0 +1,153 @@
+:root {
+  color-scheme: light;
+  font:
+    16px / 1.5 system-ui,
+    sans-serif;
+  color: #15203c;
+  background: #f1f8f6;
+  --accent: #087661;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+p,
+ol {
+  margin: 0;
+}
+main {
+  margin: 6vh auto;
+  width: min(28rem, 92%);
+}
+small {
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+h1 {
+  margin: 8px 0;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+}
+p {
+  color: #455373;
+}
+.controls,
+.readout {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+button,
+select {
+  color: inherit;
+  background: white;
+  padding: 9px 13px;
+  border: 1px solid #adb8d0;
+  border-radius: 10px;
+  font: inherit;
+  cursor: pointer;
+}
+select {
+  flex: 1;
+  min-width: 0;
+}
+:focus-visible {
+  outline: 3px solid #172149;
+  outline-offset: 3px;
+}
+.stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  height: 340px;
+  background: var(--accent);
+}
+.stage::before {
+  content: "↑ " attr(data-travel) " px";
+  display: block;
+  text-align: center;
+  font-size: 1.4rem;
+  color: white;
+  padding: 22px;
+}
+.sheet {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  background: white;
+  border-radius: 20px;
+  cursor: grab;
+  user-select: none;
+}
+.sheet:focus-visible {
+  outline-color: #ffdb6e;
+}
+.sheet:active {
+  cursor: grabbing;
+}
+h2 {
+  text-align: center;
+  font-size: 1.1rem;
+  height: 64px;
+  padding: 12px;
+  border-bottom: 1px solid #e3e5ee;
+}
+h2::before {
+  content: "";
+  display: block;
+  width: 42px;
+  height: 5px;
+  margin: 0 auto 7px;
+  border-radius: 8px;
+  background: #bec7dd;
+}
+.viewport {
+  height: 240px;
+  overflow: hidden;
+}
+ol {
+  list-style: none;
+  padding: 0 20px;
+}
+li {
+  display: flex;
+  align-items: center;
+  height: 60px;
+  border-bottom: 1px solid #e3e5ee;
+  gap: 14px;
+}
+li::before {
+  content: "";
+  width: 15px;
+  height: 15px;
+  background: var(--accent);
+  border-radius: 5px;
+}
+li:nth-child(3n + 2)::before {
+  background: #c1db4a;
+}
+li:nth-child(3n)::before {
+  background: #ff8152;
+}
+.readout {
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 0;
+}
+output {
+  font-weight: 650;
+}
+@media (max-width: 420px) {
+  main {
+    margin: 20px auto;
+  }
+  h1 {
+    font-size: 1.7rem;
+  }
+}

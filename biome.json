@@ -17,7 +17,13 @@
   },
   "overrides": [
     {
-      "includes": ["tests/browser/**", "tests/react/**", "packages/web/**", "packages/react/**"],
+      "includes": [
+        "tests/browser/**",
+        "tests/react/**",
+        "packages/web/**",
+        "packages/react/**",
+        "examples/starters/react/**"
+      ],
       "linter": {
         "rules": {
           "correctness": {
