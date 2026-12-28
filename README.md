@@ -124,6 +124,10 @@ Use Node.js 24.21.0, pnpm 10.33.1 and Chrome. See [Environment](docs/environment
 
 The archive, entry sizes and SHA-256 are in `.artifacts/`. This checks types, models, browser input, gestures, sorting, a clean npm consumer and tree shaking. Native projects, multi-engine benchmarks and the [two-hour memory test](tests/performance/soak.md) run separately. Simulated touch and clock samples cannot establish physical device performance.
 
+## Community
+
+[Ask a question](https://github.com/RunWorldZBL/better-drag/discussions/categories/q-a) · [Report a bug](https://github.com/RunWorldZBL/better-drag/issues/new?template=bug.yml) · [Submit a project](https://github.com/RunWorldZBL/better-drag/issues/new?template=showcase.yml) · [Contributing](https://github.com/RunWorldZBL/better-drag/blob/main/CONTRIBUTING.md)
+
 Read the [glossary](GLOSSARY.md), [architecture](docs/architecture.md) and [workflow](docs/agents/workflow.md) before contributing. Track work in [GitHub Issues](https://github.com/RunWorldZBL/better-drag/issues).
 
 [Changelog](docs/changes.md) · [Design decisions](docs/project/README.md) · [Acceptance tracker](docs/project/traceability.md) · [Docs source](https://github.com/RunWorldZBL/better-drag-docs) · [MIT](LICENSE)
