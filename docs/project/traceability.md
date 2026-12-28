@@ -2,6 +2,8 @@
 
 [维护者看板（需权限）](https://github.com/users/RunWorldZBL/projects/4/views/2) · [库主规格](https://github.com/RunWorldZBL/better-drag/issues/1) · [官网主规格](https://github.com/RunWorldZBL/better-drag-docs/issues/1) · [验收方法](../verification.md)
 
+**2026-12-28 · 正式版入口**　[工单 #76](https://github.com/RunWorldZBL/better-drag/issues/76) · [GitHub Release](https://github.com/RunWorldZBL/better-drag/releases/tag/v1.0.0)。两个起步项目是标签之后补充的独立示例，来源提交与 SHA-256 以发布说明及附件为准。旧标签和 npm 包保持不动。下载两个 ZIP 和 `SHA256SUMS.txt`，运行 `shasum -a 256 -c SHA256SUMS.txt`，分别解压执行 `npm ci` 和 `npm run build`。切换 [TypeScript](../../examples/starters/typescript/README.md) 和 [React](../../examples/starters/react/README.md) 的交接模式，复验一次拖动与松手再拖。
+
 **2026-12-28 · 社区反馈**　[工单 #77](https://github.com/RunWorldZBL/better-drag/issues/77) · [贡献指南](../../CONTRIBUTING.zh-CN.md)。为避免把公开链接误当作展示授权，推荐作品需勾选许可并经单独审核。复验时检查[投稿表单](../../.github/ISSUE_TEMPLATE/showcase.yml)的必填项、问答入口及两仓分流，无需实际发帖。
 
 **2026-12-28 · 工具和测试**　[#74](https://github.com/RunWorldZBL/better-drag/issues/74) 将 TypeScript 约定扩展到构建、测量与回归脚本，让这些代码也能在运行前发现类型错误。按[环境说明](../environment.md)安装依赖后运行 `./tools/dev typecheck` 和 `./tools/dev check:all`。下表固定版本仍沿用历史文件名。

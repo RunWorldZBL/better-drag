@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Better Drag · TypeScript starter</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <small>BETTER DRAG / TYPESCRIPT</small>
+      <h1>One drag or two?</h1>
+      <p id="hint">Drag the panel up past its limit. Try both modes, then try using the arrow keys.</p>
+      <div class="controls">
+        <select aria-label="Handoff mode">
+          <option value="continuous">Continuous</option>
+          <option value="discrete">Lift and drag again</option>
+        </select>
+        <button type="button">Reset</button>
+      </div>
+      <div class="stage">
+        <section class="sheet" aria-label="Weekend walks" aria-describedby="hint">
+          <h2>Weekend walks</h2>
+          <div class="viewport">
+            <ol>
+              <li>Riverside</li>
+              <li>Old town</li>
+              <li>Botanical garden</li>
+              <li>Clifftop trail</li>
+              <li>City walls</li>
+              <li>Market square</li>
+              <li>Canal bridge</li>
+              <li>Lighthouse</li>
+            </ol>
+          </div>
+        </section>
+      </div>
+      <div class="readout">
+        <output id="panel">Panel 0 px</output>
+        <output id="list">List 0 px</output>
+      </div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
