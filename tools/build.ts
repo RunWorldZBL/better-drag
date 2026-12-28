@@ -12,12 +12,16 @@ import {
 import { join, resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { build } from 'rolldown'
-import { npmEnv } from './npm-env.mjs'
-import { checkSize } from './size-budget.mjs'
+import { npmEnv } from './npm-env.ts'
+import { checkSize } from './size-budget.ts'
 
 const output = resolve('.artifacts')
 const stage = join(output, 'package')
-const manifest = JSON.parse(readFileSync('publish.json', 'utf8'))
+const manifest: {
+  name: string
+  version: string
+  exports: Record<string, string | { types: string; import: string; default: string }>
+} = JSON.parse(readFileSync('publish.json', 'utf8'))
 rmSync(stage, { recursive: true, force: true })
 mkdirSync(join(stage, 'dist'), { recursive: true })
 execFileSync(
@@ -45,7 +49,7 @@ const entries = {
   './react-native': 'react-native/src/index',
 }
 manifest.exports = {}
-const sizes = {}
+const sizes: Record<string, ReturnType<typeof size>> = {}
 for (const [key, path] of Object.entries(entries)) {
   const js = `./${path}.js`
   const dts = `./${path}.d.ts`
@@ -81,13 +85,14 @@ for (const file of ['README.md', 'README.zh-CN.md']) {
   writeFileSync(join(stage, file), readme)
 }
 writeFileSync(join(stage, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`)
-const [pack] = JSON.parse(
+const [pack]: { filename: string; size: number }[] = JSON.parse(
   execFileSync('npm', ['pack', '--ignore-scripts', '--json', '--pack-destination', output], {
     cwd: stage,
     env: npmEnv,
     encoding: 'utf8',
   }),
 )
+if (!pack) throw Error('npm pack did not produce an artifact')
 const data = readFileSync(join(output, pack.filename))
 const sha256 = createHash('sha256').update(data).digest('hex')
 const dirty = Boolean(
@@ -100,9 +105,9 @@ const dirty = Boolean(
       'packages',
       'publish.json',
       'tsconfig.build.json',
-      'tools/build.mjs',
-      'tools/size-budget.mjs',
-      'tools/npm-env.mjs',
+      'tools/build.ts',
+      'tools/size-budget.ts',
+      'tools/npm-env.ts',
       'pnpm-lock.yaml',
       'tsconfig.json',
       'LICENSE',
@@ -132,10 +137,10 @@ console.log(
 )
 console.table(sizes)
 
-function size(code) {
+function size(code: string) {
   return { bytes: Buffer.byteLength(code), gzip: gzipSync(code, { level: 9 }).length }
 }
-async function bundle(input, format) {
+async function bundle(input: string, format: 'es' | 'iife') {
   const result = await build({
     input,
     external: [/^react($|\/)/, /^react-native($|\/)/],
@@ -143,6 +148,6 @@ async function bundle(input, format) {
     output: { format, minify: true, ...(format === 'iife' ? { name: 'BetterDrag' } : {}) },
   })
   const chunks = result.output.filter((entry) => entry.type === 'chunk')
-  if (chunks.length !== 1) throw new Error('Expected a standalone bundle')
+  if (chunks.length !== 1 || !chunks[0]) throw new Error('Expected a standalone bundle')
   return chunks[0].code
 }

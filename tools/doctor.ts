@@ -6,11 +6,13 @@ const windows = process.platform === 'win32'
 const mac = process.platform === 'darwin'
 const root = new URL('../', import.meta.url)
 const expectedNode = readFileSync(new URL('.nvmrc', root), 'utf8').trim().replace(/^v/, '')
-const { packageManager } = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'))
-const expectedPnpm = packageManager.split('+')[0]
+const { packageManager }: { packageManager: string } = JSON.parse(
+  readFileSync(new URL('package.json', root), 'utf8'),
+)
+const expectedPnpm = packageManager.split('+')[0] ?? packageManager
 
 // 只运行固定的版本查询命令。Windows 下的 npm 和 Corepack 是 .cmd 文件。
-function query(command, ...args) {
+function query(command: string, ...args: string[]) {
   const batch = windows && ['npm', 'pnpm', 'corepack'].includes(command)
   const result = spawnSync(
     batch ? 'cmd.exe' : command,
@@ -27,12 +29,12 @@ function query(command, ...args) {
   return (result.stdout || result.stderr).trim()
 }
 
-function required(label, value, valid = Boolean(value)) {
+function required(label: string, value: string | undefined, valid = Boolean(value)) {
   console.log(`[${valid ? '通过' : '失败'}] ${label}  ${value || '未检测到'}`)
   if (!valid) process.exitCode = 1
 }
 
-function optional(label, value) {
+function optional(label: string, value: string | undefined | false) {
   console.log(`[可选] ${label}  ${value || '未检测到'}`)
 }
 
@@ -46,7 +48,7 @@ required('npm', query('npm', '--version'))
 required('Git', query('git', '--version').split(' ').at(2))
 optional('GitHub CLI', query('gh', '--version').split(' ').at(2))
 
-function browser(app, linux, windowsPath) {
+function browser(app: string, linux?: string, windowsPath?: string) {
   if (mac) return existsSync(`/Applications/${app}.app`)
   if (windows) {
     return (
@@ -59,7 +61,7 @@ function browser(app, linux, windowsPath) {
   return linux && process.env.PATH?.split(':').some((dir) => existsSync(join(dir, linux)))
 }
 
-const browsers = [
+const browsers: Parameters<typeof browser>[] = [
   ['Google Chrome', 'google-chrome', 'Google/Chrome/Application/chrome.exe'],
   ['Chromium', 'chromium', 'Chromium/Application/chrome.exe'],
   ['Firefox', 'firefox', 'Mozilla Firefox/firefox.exe'],
@@ -77,7 +79,7 @@ optional(
 optional('Java', query('java', '-version').match(/version "([^"]+)"/)?.[1])
 optional('javac', query('javac', '-version').match(/javac ([\d.]+)/)?.[1])
 const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT
-function installed(folder) {
+function installed(folder: string) {
   if (!sdk) return ''
   try {
     return readdirSync(join(sdk, folder))

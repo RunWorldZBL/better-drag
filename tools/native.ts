@@ -14,7 +14,7 @@ const env = {
   npm_config_cache: resolve(workspace, 'npm-cache'),
   GRADLE_USER_HOME: resolve(workspace, 'gradle'),
 }
-function run(bin, args, cwd = app) {
+function run(bin: string, args: string[], cwd = app) {
   const result = spawnSync(bin, args, { cwd, env, stdio: 'inherit' })
   if (result.error) throw result.error
   if (result.status !== 0) process.exit(result.status ?? 1)
