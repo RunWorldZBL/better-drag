@@ -30,6 +30,10 @@ Better Drag 是一套无样式的 TypeScript 拖拽与手势库。写下 `drag(t
 
 ## 快速开始
 
+**用两套起步项目对比同一条手势。** [TypeScript](https://github.com/RunWorldZBL/better-drag/tree/main/examples/starters/typescript) · [React](https://github.com/RunWorldZBL/better-drag/tree/main/examples/starters/react) · [下载完整起步项目](https://github.com/RunWorldZBL/better-drag/releases/tag/v1.0.0)
+
+把面板拖到顶，列表要不要接着动？对比[连续交接](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/nested/?distance=90&handoff=continuous)和[松手再拖](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/nested/?distance=90&handoff=discrete)。
+
 ```sh
 npm install better-drag
 ```
