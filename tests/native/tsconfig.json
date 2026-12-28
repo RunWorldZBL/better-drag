@@ -7,9 +7,12 @@
     "skipLibCheck": true
   },
   "include": [
-    "probe.tsx",
+    "**/*.ts",
+    "**/*.tsx",
     "../../packages/react-native/src/**/*.ts",
     "../../packages/react-native/src/**/*.tsx",
-    "../../examples/native/*.tsx"
-  ]
+    "../../examples/native/**/*.ts",
+    "../../examples/native/**/*.tsx"
+  ],
+  "exclude": ["render.test.tsx", "**/node_modules/**"]
 }

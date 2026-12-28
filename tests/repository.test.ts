@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, globSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, posix, relative, resolve, sep } from 'node:path'
@@ -6,6 +7,22 @@ import { test } from 'node:test'
 
 const root = dirname(import.meta.dirname)
 const read = (path: string) => readFileSync(join(root, path), 'utf8')
+
+test('new source, tests and tooling use TypeScript by default', () => {
+  // Include work in progress, but leave ignored build products and local SDKs alone.
+  const files = execFileSync(
+    'git',
+    ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+    {
+      cwd: root,
+      encoding: 'utf8',
+    },
+  ).split('\0')
+  const javascript = files.filter(
+    (file) => /\.(?:[cm]?js|jsx)$/i.test(file) && existsSync(join(root, file)),
+  )
+  assert.deepEqual(javascript, [], 'Use .ts or .tsx. Document any tool-required JS exception here.')
+})
 
 test('vendored skill names, directories and file contents match the upstream lock', () => {
   const lock: {

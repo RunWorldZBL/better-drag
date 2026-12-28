@@ -44,6 +44,7 @@ dev.2 时在相同核心、手势和原生模块上运行原生模板类型检�
 
 ```sh
 ./tools/dev install --frozen-lockfile
+./tools/dev exec npm ci --prefix tests/comparisons --ignore-scripts --no-audit --no-fund
 ./tools/dev check:all
 ```
 
