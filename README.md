@@ -30,6 +30,10 @@ Better Drag is a headless TypeScript library for Web, React and React Native. St
 
 ## Quick start
 
+**Try the same gesture in two projects.** [TypeScript](https://github.com/RunWorldZBL/better-drag/tree/main/examples/starters/typescript) · [React](https://github.com/RunWorldZBL/better-drag/tree/main/examples/starters/react) · [Download the starter ZIPs](https://github.com/RunWorldZBL/better-drag/releases/tag/v1.0.0)
+
+Pull the panel up to its limit. Should the list keep moving? Try [one continuous drag](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/nested/?distance=90&handoff=continuous) or [a second press](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/nested/?distance=90&handoff=discrete).
+
 ```sh
 npm install better-drag
 ```
