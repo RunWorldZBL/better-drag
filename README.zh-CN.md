@@ -124,6 +124,10 @@ React 与 React Native 是各自适配器的可选同级依赖。普通 Web 项�
 
 `.artifacts/` 包含开发安装包、各入口体积、提交号和 SHA-256。检查涵盖类型、算法、浏览器输入、手势、拖放、空白项目安装和按需打包。原生工程、多引擎基准和[两小时驻留测试](tests/performance/soak.md)单独运行。触摸模拟及逻辑采样无法代替真机验证。
 
+## 参与社区
+
+[提问](https://github.com/RunWorldZBL/better-drag/discussions/categories/q-a) · [报告问题](https://github.com/RunWorldZBL/better-drag/issues/new?template=bug.yml) · [推荐作品](https://github.com/RunWorldZBL/better-drag/issues/new?template=showcase.yml) · [贡献指南](https://github.com/RunWorldZBL/better-drag/blob/main/CONTRIBUTING.zh-CN.md)
+
 贡献前请读[词汇表](GLOSSARY.md)、[架构](docs/architecture.md)和[工作流](docs/agents/workflow.md)。在[本仓 Issues](https://github.com/RunWorldZBL/better-drag/issues)跟踪工作。
 
 [发布记录](docs/changes.md) · [产品决定](docs/project/README.md) · [验收索引](docs/project/traceability.md) · [官网源码](https://github.com/RunWorldZBL/better-drag-docs) · [MIT](LICENSE)
