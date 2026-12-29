@@ -1,5 +1,9 @@
 # 库与官网交付约定
 
+## Vue 子路径预览
+
+在干净的源码提交上执行 `./tools/dev check`。用同一构建的主包、Vue 起步 ZIP 与官网同步。对照 1.0.0 逐字节核对原入口、声明和浏览器脚本，分别记录安装包与各入口体积。Vue 适配代码在 `adapters/vue` 单独编译。原始性能报告只适用于其中测量过的代码，未测 Vue。
+
 [库源码](https://github.com/RunWorldZBL/better-drag)与[官网源码](https://github.com/RunWorldZBL/better-drag-docs)均按 MIT 许可开放。[GitHub Pages](https://runworldzbl.github.io/better-drag-site/)由[独立静态仓库](https://github.com/RunWorldZBL/better-drag-site)提供，官网的 [Pages 构建与验收流程](https://github.com/RunWorldZBL/better-drag-docs/blob/main/docs/integration.md#github-pages-公开预览)记录了部署边界。源码公开、站点部署和 npm 正式发版分别记录。
 
 dev.4 的官网仍使用[原始发布候选](https://github.com/RunWorldZBL/better-drag/commit/bbc750a49a5e5b1abfa0b5c9f56e50921c086c50)生成的压缩包。包内的 README 保留开源前的历史措辞。重新构建会把当前提交写入包内文档，摘要会随之变化。复核原件请使用[官网工件清单](https://github.com/RunWorldZBL/better-drag-docs/blob/af3ff83daf217d8944dbb7f00aad2f0eb01d08da/vendor/artifact.json)。

@@ -1,5 +1,10 @@
 # 版本记录
 
+## 1.1.0-dev.0（本地预览）
+
+- 新增可选的 `better-drag/vue`，公开 `useDrag`、`vDrag`、`useDragEffect` 和 `DragOptionsSource`。Vue 由应用提供。其他入口及独立浏览器脚本不引入 Vue。
+- 从之前的独立适配器预览迁移时，删除独立依赖，安装同一份主包，将导入改为 `better-drag/vue`。见[接入方式](frameworks.md)。此版本未发布到 npm。
+
 ## 1.0.0
 
 首个稳定版本。使用 `npm install better-drag` 安装。需要固定版本时使用 `npm install better-drag@1.0.0`。使用开发压缩包的应用可移除旧的本地依赖引用，安装正式包，再提交最新依赖锁。原有导入、选项、样式和默认手感不变。
