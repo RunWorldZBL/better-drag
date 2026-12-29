@@ -17,6 +17,18 @@
   },
   "overrides": [
     {
+      "includes": ["tests/vue/**"],
+      "linter": {
+        "rules": { "correctness": { "useHookAtTopLevel": "off" } }
+      }
+    },
+    {
+      "includes": ["examples/starters/vue/*.vue"],
+      "linter": {
+        "rules": { "correctness": { "noUnusedImports": "off", "noUnusedVariables": "off" } }
+      }
+    },
+    {
       "includes": [
         "tests/browser/**",
         "tests/react/**",

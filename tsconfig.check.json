@@ -17,6 +17,7 @@
   "compilerOptions": {
     "paths": {
       "subject/*": ["./packages/*"],
+      "@better-drag/vue": ["./adapters/vue/src/index.ts"],
       "better-drag": ["./packages/entry/src/index.ts"],
       "better-drag/react": ["./packages/react/src/index.tsx"]
     }

@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "../../.artifacts/vue-package",
+    "paths": { "better-drag": ["../../.artifacts/package/entry/src/index.d.ts"] },
+    "noEmit": false,
+    "allowImportingTsExtensions": false,
+    "declaration": true,
+    "newLine": "lf",
+    "types": [],
+    "noEmitOnError": true
+  },
+  "include": ["src/**/*.ts"]
+}
