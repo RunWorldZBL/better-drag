@@ -12,6 +12,7 @@ import {
 import { join, resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { build } from 'rolldown'
+import { buildVueStarter } from './build-vue.ts'
 import { npmEnv } from './npm-env.ts'
 import { checkSize } from './size-budget.ts'
 
@@ -34,11 +35,16 @@ for (const file of globSync('**/*.d.ts', { cwd: stage })) {
   const decl = readFileSync(path, 'utf8').replace(/(['"])(\.\.?\/[^'"\n]+)\.tsx?\1/g, '$1$2.js$1')
   writeFileSync(path, decl)
 }
+// Compile against the package declarations so Vue stays outside the core project.
+execFileSync(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'adapters/vue'], {
+  stdio: 'inherit',
+})
 const entries = {
   '.': 'entry/src/index',
   './core': 'core/src/index',
   './web': 'web/src/index',
   './react': 'react/src/index',
+  './vue': 'vue/index',
   './gestures': 'gestures/src/index',
   './gestures/model': 'gestures/src/model',
   './dnd': 'dnd/src/index',
@@ -55,7 +61,13 @@ for (const [key, path] of Object.entries(entries)) {
   const dts = `./${path}.d.ts`
   if (!existsSync(join(stage, dts))) throw new Error(`Missing ${dts}`)
   manifest.exports[key] = { types: dts, import: js, default: js }
-  const input = join(stage, js)
+}
+// Write exports before measuring the Vue entry, which imports this package by name.
+manifest.exports['./package.json'] = './package.json'
+manifest.exports['./dist/*'] = './dist/*'
+writeFileSync(join(stage, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`)
+for (const [key, path] of Object.entries(entries)) {
+  const input = join(stage, `${path}.js`)
   const esm = await bundle(input, 'es')
   sizes[key] = size(esm)
   if (key === '.' || key === './full') {
@@ -66,8 +78,6 @@ for (const [key, path] of Object.entries(entries)) {
     sizes[`${name}.min.js`] = size(script)
   }
 }
-manifest.exports['./package.json'] = './package.json'
-manifest.exports['./dist/*'] = './dist/*'
 checkSize(sizes)
 const revision = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
 copyFileSync('LICENSE', join(stage, 'LICENSE'))
@@ -85,7 +95,6 @@ for (const file of readmes) {
     throw Error(`Update the package version in ${file}`)
   writeFileSync(join(stage, file), readme)
 }
-writeFileSync(join(stage, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`)
 const [pack]: { filename: string; size: number }[] = JSON.parse(
   execFileSync('npm', ['pack', '--ignore-scripts', '--json', '--pack-destination', output], {
     cwd: stage,
@@ -95,6 +104,7 @@ const [pack]: { filename: string; size: number }[] = JSON.parse(
 )
 if (!pack) throw Error('npm pack did not produce an artifact')
 const data = readFileSync(join(output, pack.filename))
+buildVueStarter(output, manifest.version, pack.filename, data)
 const sha256 = createHash('sha256').update(data).digest('hex')
 const dirty = Boolean(
   execFileSync(
@@ -104,6 +114,9 @@ const dirty = Boolean(
       '--porcelain',
       '--',
       'packages',
+      'adapters/vue/src',
+      'adapters/vue/tsconfig.json',
+      'tests/vue/package-lock.json',
       'publish.json',
       'tsconfig.build.json',
       'tools/build.ts',
@@ -143,7 +156,7 @@ function size(code: string) {
 async function bundle(input: string, format: 'es' | 'iife') {
   const result = await build({
     input,
-    external: [/^react($|\/)/, /^react-native($|\/)/],
+    external: [/^react($|\/)/, /^react-native($|\/)/, /^vue($|\/)/],
     write: false,
     output: { format, minify: true, ...(format === 'iife' ? { name: 'BetterDrag' } : {}) },
   })

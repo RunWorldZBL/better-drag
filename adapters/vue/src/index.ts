@@ -80,6 +80,25 @@ function bind(element: HTMLElement, options: WebDragOptions) {
   return { controller, update }
 }
 
+/**
+ * Mount a custom gesture binding after render. Clean up before changing targets
+ * and on unmount. Reading reactive state in setup does not rebind the element.
+ */
+export function useDragEffect(
+  target: Readonly<Ref<HTMLElement | null | undefined>>,
+  setup: (element: HTMLElement) => () => void,
+): void {
+  onMounted(() => {
+    watch(
+      target,
+      (element, _, onCleanup) => {
+        if (element) onCleanup(setup(element))
+      },
+      { immediate: true, flush: 'post' },
+    )
+  })
+}
+
 /** Attach in setup. The shallow ref changes only when the target attaches or detaches. */
 export function useDrag(
   target: Readonly<Ref<HTMLElement | null | undefined>>,

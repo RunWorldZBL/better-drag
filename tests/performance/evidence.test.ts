@@ -223,7 +223,7 @@ test('baseline and soak reports must match the current sources and comparison en
   }
 })
 
-test('only the verified dev.4 build can supply measurements for 1.0.0', async () => {
+test('the Vue preview preserves the measured dev.4 runtime and only adds an optional peer', async () => {
   const { verifyPromotion, verifyPeers } = await import('../../tools/performance/evidence.ts')
   const { sources } = read('scale')
   type Manifest = Parameters<typeof verifyPromotion>[1]
@@ -238,6 +238,14 @@ test('only the verified dev.4 build can supply measurements for 1.0.0', async ()
     { homepage: 'https://example.org/' },
     { description: 'unverified' },
     { keywords: ['unverified'] },
+    { peerDependencies: original.peerDependencies },
+    { peerDependenciesMeta: original.peerDependenciesMeta },
+    {
+      peerDependenciesMeta: {
+        ...(current.peerDependenciesMeta as object),
+        vue: { optional: false },
+      },
+    },
     { main: './different.js' },
     { dependencies: {} },
     { license: 'ISC' },

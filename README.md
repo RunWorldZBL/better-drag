@@ -42,6 +42,8 @@ npm install better-drag
 
 [npm 1.0.0](https://www.npmjs.com/package/better-drag/v/1.0.0) · 需要离线安装时，在联网环境运行 `npm pack better-drag@1.0.0`，将压缩包复制到应用目录，再运行 `npm install ./better-drag-1.0.0.tgz`。
 
+**Vue 3 预览** · 在源码仓运行 `./tools/dev build`，从 `.artifacts` 复制主包到项目中，执行 `npm install ./better-drag-1.1.0-dev.0.tgz`。此预览为 Vue 3.5 及以上的 3.x 版本提供 `better-drag/vue`。上方 npm 稳定版仍可在 Vue 中直接使用 Web API。
+
 ```ts
 import { drag } from 'better-drag'
 
@@ -98,7 +100,7 @@ export function bindTasks(list: HTMLElement) {
 **[全部 27 个交互示例 →](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/examples/)**　用手机试手感，改参数，看曲线，把喜欢的那一版代码带走。
 
 <details>
-<summary><strong>按需导入 · 12 个入口，一张表看懂</strong></summary>
+<summary><strong>按需导入 · 预览版 13 个入口，一张表看懂</strong></summary>
 
 | 导入路径 | 用途 |
 | --- | --- |
@@ -106,6 +108,7 @@ export function bindTasks(list: HTMLElement) {
 | `better-drag/core` | 会话、速度、几何、物理预设、约束 |
 | `better-drag/web` | 单元素、批量与动态绑定、交接、插件 |
 | `better-drag/react` | `useDrag` 和无样式组件 `Draggable` |
+| `better-drag/vue` | Vue 3 · `useDrag`, `vDrag`, `useDragEffect` (1.1.0-dev.0) |
 | `better-drag/react-native` | [iOS 与 Android 接入](docs/native.md)、触点适配、钩子和组件 |
 | `better-drag/gestures` | [手势识别与组合、变换、尺寸和对齐](docs/gestures.md) |
 | `better-drag/dnd` | [列表、网格、树、虚拟列表、投放区和文件](docs/dnd.md) |
@@ -114,7 +117,7 @@ export function bindTasks(list: HTMLElement) {
 | `better-drag/devtools` | 本地观察、录制和回放 |
 | `better-drag/full` | 浏览器全量入口，框架适配单独导入 |
 
-React 与 React Native 是各自适配器的可选同级依赖。普通 Web 项目无需安装它们。包内含 ESM、类型声明和浏览器脚本。可把 `dist/better-drag.min.js` 或 `dist/better-drag.full.min.js` 托管到自己的静态目录或带版本号的 CDN 路径，脚本导出全局 `BetterDrag`。ES 模块脚本使用对应的 `.esm.js` 文件。
+Vue、React 与 React Native 是各自适配器的可选同级依赖。普通 Web 项目无需安装它们。包内含 ESM、类型声明和浏览器脚本。可把 `dist/better-drag.min.js` 或 `dist/better-drag.full.min.js` 托管到自己的静态目录或带版本号的 CDN 路径，脚本导出全局 `BetterDrag`。ES 模块脚本使用对应的 `.esm.js` 文件。
 
 </details>
 

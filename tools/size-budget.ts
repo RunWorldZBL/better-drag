@@ -5,6 +5,7 @@ export const gzipLimits = {
   './core': 6144,
   './web': 9728,
   './react': 10240,
+  './vue': 10240,
   './gestures': 6656,
   './gestures/model': 5632,
   './dnd': 9216,

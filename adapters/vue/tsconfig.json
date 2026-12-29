@@ -2,7 +2,7 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "rootDir": "src",
-    "outDir": "../../.artifacts/vue-package",
+    "outDir": "../../.artifacts/package/vue",
     "paths": {
       "vue": ["../../tests/vue/node_modules/vue"],
       "better-drag": ["../../.artifacts/package/entry/src/index.d.ts"]

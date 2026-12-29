@@ -1,8 +1,8 @@
 {
   "name": "better-drag",
-  "version": "1.0.0",
+  "version": "1.1.0-dev.0",
   "homepage": "https://runworldzbl.github.io/better-drag-site/",
-  "description": "Framework-agnostic drag, drop, gestures and motion for the web. Optional React and React Native bindings.",
+  "description": "Framework-agnostic drag, drop, gestures and motion for the web. Optional React, React Native and Vue bindings.",
   "type": "module",
   "license": "MIT",
   "sideEffects": false,
@@ -24,8 +24,12 @@
     "svelte",
     "solid-js"
   ],
-  "peerDependencies": { "react": ">=18.2.0", "react-native": ">=0.76" },
-  "peerDependenciesMeta": { "react": { "optional": true }, "react-native": { "optional": true } },
+  "peerDependencies": { "react": ">=18.2.0", "react-native": ">=0.76", "vue": "^3.5.0" },
+  "peerDependenciesMeta": {
+    "react": { "optional": true },
+    "react-native": { "optional": true },
+    "vue": { "optional": true }
+  },
   "main": "./entry/src/index.js",
   "module": "./entry/src/index.js",
   "types": "./entry/src/index.d.ts",

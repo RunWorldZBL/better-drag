@@ -1,4 +1,4 @@
-import { useDrag, vDrag } from '@better-drag/vue'
+import { useDrag, useDragEffect, vDrag } from 'better-drag/vue'
 import { createApp, h, reactive, ref, withDirectives } from 'vue'
 
 import { useMutations } from './mutations.ts'
@@ -11,6 +11,12 @@ const app = createApp({
   setup() {
     const mutations = useMutations()
     const card = ref<HTMLElement | null>(null)
+    const effects: string[] = []
+    useDragEffect(card, (element) => {
+      const name = element.textContent
+      effects.push(`mount ${name}`)
+      return () => effects.push(`cleanup ${name}`)
+    })
     const controller = useDrag(card, () => {
       const name = label.value
       return {
@@ -22,6 +28,7 @@ const app = createApp({
     })
     Object.assign(window, {
       events,
+      effects,
       relocate: () => {
         settings.position.x = 8
         settings.keyboard.step = 5
@@ -34,7 +41,7 @@ const app = createApp({
       unmount: () => app.unmount(),
     })
     return () => [
-      h('div', { id: 'card', key: key.value, ref: card }, 'Drag'),
+      h('div', { id: 'card', key: key.value, ref: card }, `Drag ${key.value}`),
       withDirectives(h('div', { id: 'badge' }, 'Badge'), [[vDrag, settings]]),
       ...mutations(),
     ]

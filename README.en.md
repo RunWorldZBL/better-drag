@@ -42,6 +42,8 @@ npm install better-drag
 
 [npm 1.0.0](https://www.npmjs.com/package/better-drag/v/1.0.0) · For offline use, run `npm pack better-drag@1.0.0` while online, copy the archive into your app, then run `npm install ./better-drag-1.0.0.tgz`.
 
+**Vue 3 preview** · Run `./tools/dev build` in this repository. Copy the archive from `.artifacts` and install it with `npm install ./better-drag-1.1.0-dev.0.tgz`. This local build adds `better-drag/vue` for Vue 3.5+. The npm release above still supports Vue via the Web API.
+
 ```ts
 import { drag } from 'better-drag'
 
@@ -98,7 +100,7 @@ The optional preview queue can flush a single control on release while other con
 **[All 27 interactive examples →](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/examples/)**　Tune a gesture on your phone, check the curves and copy the code.
 
 <details>
-<summary><strong>Choose from 12 entry points</strong></summary>
+<summary><strong>Choose from 13 preview entry points</strong></summary>
 
 | Import | Use it for |
 | --- | --- |
@@ -106,6 +108,7 @@ The optional preview queue can flush a single control on release while other con
 | `better-drag/core` | Sessions, velocity, geometry, motion presets, constraints |
 | `better-drag/web` | Element or group bindings, live selectors, handoff and plugins |
 | `better-drag/react` | `useDrag` and an unstyled `Draggable` |
+| `better-drag/vue` | Vue 3 · `useDrag`, `vDrag`, `useDragEffect` (1.1.0-dev.0) |
 | `better-drag/react-native` | Native responders, hooks and components for [iOS and Android](docs/native.md) |
 | `better-drag/gestures` | [Recognition, composition, transforms, resizing and alignment](docs/gestures.md) |
 | `better-drag/dnd` | [Lists, grids, trees, virtual lists, drop zones and file input](docs/dnd.md) |
@@ -114,7 +117,7 @@ The optional preview queue can flush a single control on release while other con
 | `better-drag/devtools` | Local observation, command recording and deterministic replay |
 | `better-drag/full` | All non-framework entries for the browser |
 
-The React and React Native adapters use optional peer dependencies. A web-only consumer does not install either framework. The package includes ESM, declarations and standalone browser builds. Copy `dist/better-drag.min.js` or `dist/better-drag.full.min.js` to your own assets or a versioned CDN location. Both expose `BetterDrag`. For ES module scripts use the matching `.esm.js` file.
+The Vue, React and React Native adapters use optional peer dependencies. Web projects can use the library without installing a framework. The package includes ESM, declarations and standalone browser builds. Copy `dist/better-drag.min.js` or `dist/better-drag.full.min.js` to your own assets or a versioned CDN location. Both expose `BetterDrag`. For ES module scripts use the matching `.esm.js` file.
 
 </details>
 

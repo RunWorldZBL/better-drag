@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useDrag, vDrag } from '@better-drag/vue'
+import { useDrag, vDrag } from 'better-drag/vue'
 import { ref } from 'vue'
 
 const card = ref<HTMLElement | null>(null)

@@ -1,5 +1,5 @@
-import { useDrag, vDrag } from '@better-drag/vue'
 import type { WebDragOptions } from 'better-drag'
+import { useDrag, vDrag } from 'better-drag/vue'
 import { h, reactive, ref, withDirectives } from 'vue'
 
 export function useMutations() {
