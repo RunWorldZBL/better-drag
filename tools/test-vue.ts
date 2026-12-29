@@ -3,9 +3,9 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
-import { unzipSync } from 'fflate'
 import { chromium } from 'playwright-core'
 import { createServer, preview } from 'vite'
+import { unzipSync } from '../tests/vue/archive.ts'
 import { npmEnv } from './npm-env.ts'
 
 declare const events: string[]
@@ -19,9 +19,11 @@ declare function unmount(): void
 test('Vue attaches one controller per element, cancels on replacement and detaches on unmount', async (t) => {
   const server = await createServer({
     configFile: false,
+    root: resolve('tests/vue'),
     server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
     logLevel: 'error',
     resolve: {
+      dedupe: ['vue'],
       alias: {
         '@better-drag/vue': resolve('adapters/vue/src/index.ts'),
         'better-drag': resolve('.artifacts/package/entry/src/index.js'),
@@ -37,7 +39,7 @@ test('Vue attaches one controller per element, cancels on replacement and detach
   page.on('pageerror', (error) => errors.push(error.message))
   const url = server.resolvedUrls?.local[0]
   assert.ok(url)
-  await page.goto(new URL('tests/vue/', url).href)
+  await page.goto(url)
   const card = page.locator('#card')
   await card.waitFor({ timeout: 3000 })
   await card.press('ArrowRight')

@@ -31,6 +31,8 @@ test('new source, tests and tooling use TypeScript by default', () => {
     'tests/core/tsconfig.json',
     'tests/native/tsconfig.json',
     'tests/comparisons/tsconfig.json',
+    // test:vue runs vue-tsc on the extracted starter, including the SFC template.
+    'examples/starters/vue/tsconfig.json',
   ]) {
     const project = ts.getParsedCommandLineOfConfigFile(
       join(root, config),

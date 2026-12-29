@@ -13,11 +13,11 @@
     "prepare": "node tools/install-hooks.ts",
     "doctor": "node tools/doctor.ts",
     "lint": "biome check tools tests packages adapters examples tsconfig.json tsconfig.check.json tsconfig.build.json publish.json",
-    "typecheck": "tsc -p tsconfig.check.json --noEmit && tsc -p tests/comparisons/tsconfig.json --noEmit && tsc --project tests/native/tsconfig.json --noEmit && tsc --project tests/core/tsconfig.json --noEmit",
+    "typecheck": "node tests/vue/prepare.ts && tsc -p tsconfig.check.json --noEmit && tsc -p tests/comparisons/tsconfig.json --noEmit && tsc --project tests/native/tsconfig.json --noEmit && tsc --project tests/core/tsconfig.json --noEmit",
     "test": "node --test tests/*.test.ts",
     "build": "node tools/build.ts",
-    "build:vue": "node tools/build-vue.ts",
-    "test:vue": "node --test tools/test-vue.ts",
+    "build:vue": "node tests/vue/prepare.ts && node tools/build-vue.ts",
+    "test:vue": "node tests/vue/prepare.ts && node --test tools/test-vue.ts",
     "test:package": "node tools/test-package.ts",
     "test:probe": "vite build tests/browser --outDir ../../.artifacts/browser --emptyOutDir && node tools/browser.ts",
     "benchmark": "node tools/benchmark.ts",
@@ -33,15 +33,12 @@
     "@types/node": "24.19.5",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-vue": "6.1.2",
-    "fflate": "0.8.2",
     "playwright-core": "1.66.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-native": "0.89.1",
     "rolldown": "1.6.0",
     "typescript": "6.0.3",
-    "vite": "8.4.6",
-    "vue": "3.5.48"
+    "vite": "8.4.6"
   }
 }
