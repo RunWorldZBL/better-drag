@@ -16,6 +16,7 @@ Better Drag 的 Web API 接受真实 DOM 元素。JavaScript 可以直接调用�
 
 - 只需拖动一个元素，直接用 [Web 示例](web.md)。Vue、React、React Native 各自有单独入口。框架由应用提供，安装主包不会安装任何框架。
 - Vue 3.5 项目可以在组件中直接使用 `import { useDrag, vDrag } from 'better-drag/vue'`。单个元素用 `useDrag` 或 `v-drag`，自定义手势与排序用 `useDragEffect` 注册挂载与清理逻辑。请使用 [Vue 起步项目](../examples/starters/vue/README.md) 中附带的本地主包。稳定版 1.0.0 仍可使用 Web API。
+- npm 会为整个包解析同级依赖。因此主包把 Vue 声明为可选的 `*`，允许使用较早版本 Vue 的项目继续安装通用入口。专用组合函数和指令的支持范围为 Vue `^3.5.0`。
 - Angular、Svelte 和 SolidJS 直接使用框架自己的生命周期。进入表中对应的示例目录，运行 `npm ci`、`npm run dev`，拖动元素，卸载后再次挂载，检查是否出现重复移动。
 
 ## 复验

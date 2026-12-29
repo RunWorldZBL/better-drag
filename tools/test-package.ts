@@ -74,7 +74,9 @@ try {
   assert.equal(pkg.sideEffects, false)
   assert.match(pkg.description, /framework.agnostic/i)
   assert.deepEqual(Object.keys(pkg.peerDependencies).sort(), ['react', 'react-native', 'vue'])
-  assert.equal(pkg.peerDependencies.vue, '^3.5.0')
+  // npm resolves peers for the whole package, including unimported entries.
+  // A Vue 3.5 minimum here prevents Vue 2 and 3.4 apps using the Web API from installing.
+  assert.equal(pkg.peerDependencies.vue, '*')
   assert.deepEqual(pkg.exports['./vue'], {
     types: './vue/index.d.ts',
     import: './vue/index.js',

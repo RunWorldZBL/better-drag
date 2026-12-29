@@ -113,7 +113,7 @@ export function verifyPromotion(subject: RuntimeInfo, original: Manifest, curren
     // Vue is a separate entry. The measured runtime and its lockfile are
     // still checked below against the dev.4 inputs, byte for byte.
     version: '1.1.0-dev.0',
-    peerDependencies: { ...(original.peerDependencies as object), vue: '^3.5.0' },
+    peerDependencies: { ...(original.peerDependencies as object), vue: '*' },
     peerDependenciesMeta: { ...(original.peerDependenciesMeta as object), vue: { optional: true } },
     homepage: 'https://runworldzbl.github.io/better-drag-site/',
     // Pin the new discovery metadata just as strictly as the measured runtime fields.

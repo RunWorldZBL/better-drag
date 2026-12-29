@@ -24,7 +24,7 @@
     "svelte",
     "solid-js"
   ],
-  "peerDependencies": { "react": ">=18.2.0", "react-native": ">=0.76", "vue": "^3.5.0" },
+  "peerDependencies": { "react": ">=18.2.0", "react-native": ">=0.76", "vue": "*" },
   "peerDependenciesMeta": {
     "react": { "optional": true },
     "react-native": { "optional": true },
