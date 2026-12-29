@@ -10,7 +10,7 @@
 
 **谁说网页里的东西就得乖乖待在原地？** 把方块一把甩出去，趁它还在滑行，半路截住。换到海报，双指一捏、一转，缩放和角度就跟着手指走。
 
-Better Drag 是一套无样式的 TypeScript 拖拽与手势库。写下 `drag(tile)` 就能开拖。**核心仅 5,310 B gzip，零运行时依赖，零遥测**。支持 Web、React 和 React Native，采用 [MIT 许可](LICENSE)。
+Better Drag 是无样式、框架无关的拖拽与手势库。JavaScript 和 TypeScript 都能直接用 `drag(tile)`。**核心仅 5,310 B gzip，零运行时依赖，零遥测**。[MIT 许可](LICENSE)。
 
 [![惯性滑行、网格吸附、双指缩放与旋转。点击试玩。](docs/brand/showcase-zh.gif)](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/examples/)
 
@@ -24,15 +24,17 @@ Better Drag 是一套无样式的 TypeScript 拖拽与手势库。写下 `drag(t
 
 [![一万个绑定中仅一个活动，松手 P95 从 11.1 ms 降至 0.2 ms。](docs/brand/release-zh.png)](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/performance/#compare)
 
-**1.0.0 沿用 dev.4 的运行时。** 以下比较 dev.3 和 dev.4。在同一台 Mac 的 Chrome 159 中，页面绑定 10,000 个平移手势，每次只拖一个。每版测了 80 次松手，`pointerup` 同步处理的 P95 从 **11.1 ms 降至 0.2 ms**，耗时减少 **98.2%**。单个绑定两版均为 0.2 ms。这里计到事件冒泡结束，排队、后续惯性和屏幕显示另计。
+**1.0.0 沿用 dev.4 的运行时。** 同一台 Mac、Chrome 159，绑定 10,000 个平移手势，每次拖一个。dev.3 和 dev.4 各测 80 次。`pointerup` 同步处理 P95 从 **11.1 ms 降至 0.2 ms**，减少 **98.2%**。单绑定均为 0.2 ms。计时到冒泡结束，排队、惯性和显示另计。
 
 [切换规模和百分位](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/performance/#compare) · [看完整报告和取舍](docs/performance.md) · [复算原始样本](reports/release-cost.json)
 
 ## 快速开始
 
-**用两套起步项目对比同一条手势。** [TypeScript](https://github.com/RunWorldZBL/better-drag/tree/main/examples/starters/typescript) · [React](https://github.com/RunWorldZBL/better-drag/tree/main/examples/starters/react) · [下载完整起步项目](https://github.com/RunWorldZBL/better-drag/releases/tag/v1.0.0)
+[框架接入与实测版本](docs/frameworks.md) · Vue 3、React、Angular、Svelte、SolidJS 和 React Native
 
-把面板拖到顶，列表要不要接着动？对比[连续交接](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/nested/?distance=90&handoff=continuous)和[松手再拖](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/nested/?distance=90&handoff=discrete)。
+[TypeScript](https://github.com/RunWorldZBL/better-drag/tree/main/examples/starters/typescript) · [React](https://github.com/RunWorldZBL/better-drag/tree/main/examples/starters/react) · [下载这两个项目](https://github.com/RunWorldZBL/better-drag/releases/tag/v1.0.0)
+
+面板到顶后，对比[连续交接](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/nested/?distance=90&handoff=continuous)和[松手再拖](https://runworldzbl.github.io/better-drag-site/v/1.0.0/zh-CN/lab/nested/?distance=90&handoff=discrete)。
 
 ```sh
 npm install better-drag

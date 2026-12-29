@@ -112,6 +112,25 @@ export function verifyPromotion(subject: RuntimeInfo, original: Manifest, curren
     ...original,
     version: '1.0.0',
     homepage: 'https://runworldzbl.github.io/better-drag-site/',
+    // Pin the new discovery metadata just as strictly as the measured runtime fields.
+    description:
+      'Framework-agnostic drag, drop, gestures and motion for the web. Optional React and React Native bindings.',
+    keywords: [
+      'drag',
+      'drop',
+      'gesture',
+      'sortable',
+      'touch',
+      'pointer',
+      'react',
+      'react-native',
+      'javascript',
+      'typescript',
+      'vue',
+      'angular',
+      'svelte',
+      'solid-js',
+    ],
   })
 }
 

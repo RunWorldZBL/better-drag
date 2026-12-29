@@ -8,6 +8,10 @@
 
 正式版复用 dev.4 的运行时代码。版本包需逐文件核对 JavaScript、类型声明、浏览器构建与 LICENSE。允许的差异仅限中英文 README，以及 package.json 的 `version` 和 `homepage`。发布后从公共注册表取回 tarball，比对摘要，在隔离项目直接安装并验证导入。详细流程见[交付约定](integration.md)。
 
+## 1.0.0 发布后的框架接入
+
+首发包与历史测量仍按原始版本保留。框架接入更新只改主包内的两份 README 和发现元数据，见[交付约定](integration.md)与[实测矩阵](frameworks.md)。复验时比较两个工作树的 `.artifacts/package` 和 `.artifacts/artifact.json` 内的 `sizes`，确认脚本、声明、许可与每个入口体积一致。
+
 ## dev.4 松手和重新按下
 
 [候选 26f545c](https://github.com/RunWorldZBL/better-drag/commit/26f545c4ae2a96da646c486cb78a448e5ad3a916) 与已经交付的 dev.3 比较。[复测结果](performance.md)包含松手、移动、创建、销毁、三档实体显示器、同任务对照、三引擎和连续驻留。复核[样本和源码](performance-gates.md)时还需查看[未通过的早期测量](performance-evidence/README.md)。

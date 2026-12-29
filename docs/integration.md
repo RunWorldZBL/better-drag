@@ -10,7 +10,7 @@ dev.4 的官网仍使用[原始发布候选](https://github.com/RunWorldZBL/bett
 
 使用 `publish.json` 中的公共包名和版本。根目录是私有工作区，发布对象只能是干净构建产生并经检查的 `.artifacts/better-drag-1.0.0.tgz`。先在空项目验证安装、导出、类型、脚本和 MIT。把 JavaScript、声明、浏览器文件和许可与 dev.4 归档逐字节核对，只允许中英文 README、版本号与项目主页变化。
 
-[实测证据检查](../tools/performance/evidence.ts)要求源包、依赖锁和编译配置与测量提交一致，验证正式清单只调整版本和主页。先核实 dev.4 原始标签与提交，再在内存中给同任务校验器提供当前清单版本，校验其余身份和每个样本。原件和摘要不做修改。使用 `./tools/dev exec node tools/performance/evidence.ts` 复核全部六份报告。
+[实测证据检查](../tools/performance/evidence.ts)要求源包、依赖锁和编译配置与测量提交一致，首发清单只调整版本和主页。后续源码重建还精确核验框架接入说明与检索词（`description`、`keywords`），不改变已发布的 1.0.0 工件。先核实 dev.4 原始标签与提交，再在内存中给同任务校验器提供当前清单版本，校验其余身份和每个样本。原件和摘要不做修改。使用 `./tools/dev exec node tools/performance/evidence.ts` 复核全部六份报告。
 
 在 npm 官方注册表预检 tarball 后发布同一文件。随后核对 `latest`、版本、下载字节及完整性，复验空项目安装，保留发行标签和验收记录。官网从对应的发布检出同步，完整站继续提供 dev.4 和更早版本。
 

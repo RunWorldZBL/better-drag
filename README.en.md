@@ -10,7 +10,7 @@
 
 **Your interface just learned to fly.** Fling a tile across the screen. Catch it in midair. Then try pinching and twisting a poster. You decide how things glide, where they snap, and what happens when you let go.
 
-Better Drag is a headless TypeScript library for Web, React and React Native. Start with `drag(tile)`. The core weighs **5,310 B gzipped**, with **zero runtime dependencies** and **zero telemetry**. [MIT licensed](LICENSE).
+Better Drag is a headless, framework-agnostic gesture library. Call `drag(tile)` from JavaScript or TypeScript. **5,310 B gzipped core, zero runtime dependencies, zero telemetry.** [MIT](LICENSE).
 
 [![Inertia, grid snapping, and two-finger transforms. Open the live demos.](docs/brand/showcase.gif)](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/examples/)
 
@@ -24,15 +24,17 @@ Better Drag is a headless TypeScript library for Web, React and React Native. St
 
 [![10,000 bindings, one active. Release P95 fell from 11.1 ms to 0.2 ms.](docs/brand/release.png)](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/performance/#compare)
 
-**1.0.0 ships the dev.4 runtime.** For this dev.3 to dev.4 comparison, we bound 10,000 pan gestures on the same Mac in Chrome 159, then dragged one target at a time. Across 80 releases per version, P95 synchronous `pointerup` processing fell from **11.1 ms to 0.2 ms**. That's **98.2% less time**. A single binding stayed at 0.2 ms. Timing ends at event bubbling and excludes queueing, momentum and display latency.
+**1.0.0 ships the dev.4 runtime.** On the same Mac in Chrome 159, we dragged one of 10,000 pan targets 80 times per version. P95 synchronous `pointerup` time fell **98.2%**, from **11.1 ms in dev.3 to 0.2 ms in dev.4**. Both measured 0.2 ms with one target. Timing ends at bubbling and excludes queueing, momentum and display latency.
 
 [Explore the numbers](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/performance/#compare) · [Full results and trade-offs](docs/performance.md) · [Raw release samples](reports/release-cost.json)
 
 ## Quick start
 
-**Try the same gesture in two projects.** [TypeScript](https://github.com/RunWorldZBL/better-drag/tree/main/examples/starters/typescript) · [React](https://github.com/RunWorldZBL/better-drag/tree/main/examples/starters/react) · [Download the starter ZIPs](https://github.com/RunWorldZBL/better-drag/releases/tag/v1.0.0)
+[Frameworks and tested versions](docs/frameworks.md) · Vue 3, React, Angular, Svelte, SolidJS and React Native
 
-Pull the panel up to its limit. Should the list keep moving? Try [one continuous drag](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/nested/?distance=90&handoff=continuous) or [a second press](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/nested/?distance=90&handoff=discrete).
+[TypeScript](https://github.com/RunWorldZBL/better-drag/tree/main/examples/starters/typescript) · [React](https://github.com/RunWorldZBL/better-drag/tree/main/examples/starters/react) · [Download both ZIPs](https://github.com/RunWorldZBL/better-drag/releases/tag/v1.0.0)
+
+At the panel limit, try [one continuous drag](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/nested/?distance=90&handoff=continuous) or [a second press](https://runworldzbl.github.io/better-drag-site/v/1.0.0/en/lab/nested/?distance=90&handoff=discrete).
 
 ```sh
 npm install better-drag
