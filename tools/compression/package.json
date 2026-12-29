@@ -1,0 +1,8 @@
+{
+  "name": "better-drag-build-compression",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@gfx/zopfli": "1.0.15"
+  }
+}

@@ -1,6 +1,6 @@
 {
   "name": "better-drag",
-  "version": "1.1.0-dev.0",
+  "version": "1.1.0-dev.1",
   "homepage": "https://runworldzbl.github.io/better-drag-site/",
   "description": "Framework-agnostic drag, drop, gestures and motion for the web. Optional React, React Native and Vue bindings.",
   "type": "module",
@@ -32,7 +32,5 @@
   },
   "main": "./entry/src/index.js",
   "module": "./entry/src/index.js",
-  "types": "./entry/src/index.d.ts",
-  "unpkg": "./dist/better-drag.min.js",
-  "jsdelivr": "./dist/better-drag.min.js"
+  "types": "./entry/src/index.d.ts"
 }

@@ -1,6 +1,6 @@
 # Better Drag · Vue 3
 
-解压起步项目 ZIP 后，在含有 `package.json` 和 `better-drag-1.1.0-dev.0.tgz` 的目录中使用 Node.js 24 和 npm。ZIP 内的主包预览版提供 `better-drag/vue`，尚未发布到 npm。首次安装需要联网获取 Vue 和构建工具。
+解压起步项目 ZIP 后，在含有 `package.json` 和 `better-drag-1.1.0-dev.1.tgz` 的目录中使用 Node.js 24 和 npm。ZIP 内的主包预览版提供 `better-drag/vue`，尚未发布到 npm。首次安装需要联网获取 Vue 和构建工具。
 
 From the extracted starter ZIP, keep the local Better Drag tarball beside `package.json`. Use Node.js 24 and npm. The bundled preview includes `better-drag/vue`. The first install downloads Vue and build tools.
 
@@ -18,7 +18,7 @@ Open the URL printed by Vite. Drag the first tile freely or move the second hori
 ```sh
 ./tools/dev install --frozen-lockfile
 ./tools/dev build
-# .artifacts/better-drag-vue-starter-1.1.0-dev.0.zip
+# .artifacts/better-drag-vue-starter-1.1.0-dev.1.zip
 ```
 
 [Source](https://github.com/RunWorldZBL/better-drag/tree/main/examples/starters/vue) · [MIT](LICENSE)

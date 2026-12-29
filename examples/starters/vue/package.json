@@ -1,7 +1,7 @@
 {
   "name": "better-drag-vue-starter",
   "private": true,
-  "version": "1.1.0-dev.0",
+  "version": "1.1.0-dev.1",
   "type": "module",
   "license": "MIT",
   "scripts": {
@@ -10,7 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "better-drag": "file:./better-drag-1.1.0-dev.0.tgz",
+    "better-drag": "file:./better-drag-1.1.0-dev.1.tgz",
     "vue": "3.5.48"
   },
   "devDependencies": {

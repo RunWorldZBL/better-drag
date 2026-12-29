@@ -32,7 +32,9 @@ test('new source, tests and tooling use TypeScript by default', () => {
   ]
   assert.deepEqual(javascript.sort(), downloads, 'Use .ts or .tsx for source and tooling')
   const checksums = downloads.map((file) => {
-    const digest = createHash('sha256').update(readFileSync(join(root, file))).digest('hex')
+    const digest = createHash('sha256')
+      .update(readFileSync(join(root, file)))
+      .digest('hex')
     return `${digest}  ${posix.basename(file)}\n`
   })
   assert.equal(read('browser/1.1.0-dev.1/SHA256SUMS'), checksums.join(''))
