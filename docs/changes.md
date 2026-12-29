@@ -1,5 +1,11 @@
 # 版本记录
 
+## 1.1.0-dev.1（本地预览）
+
+- **浏览器脚本迁移**　新版主包不再包含 `dist/`，也不再声明 UNPKG 和 jsDelivr 的默认脚本。使用构建工具的项目继续从 `better-drag` 或对应子路径导入。直接使用脚本的项目请到 [GitHub 下载目录](../browser/README.md) 选择一份同名文件，核对 `SHA256SUMS` 并自行托管。原先使用脚本标签的项目可以继续访问全局变量 `BetterDrag`。若静态文件路径不变，页面无需改动。
+- 保留 13 个模块入口、类型声明、许可和精简双语说明。构建时保持模块边界与标识符名称，对 npm 归档使用 Zopfli 压缩。安装和运行无需安装压缩工具。
+- 预览包为 `better-drag-1.1.0-dev.1.tgz`，尚未发布到 npm。回退可使用 1.1.0-dev.0 的归档与同版锁文件，或继续使用稳定版 1.0.0。
+
 ## 1.1.0-dev.0（本地预览）
 
 - 新增可选的 `better-drag/vue`，公开 `useDrag`、`vDrag`、`useDragEffect` 和 `DragOptionsSource`。Vue 由应用提供。其他入口及独立浏览器脚本不引入 Vue。
