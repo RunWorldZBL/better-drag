@@ -7,16 +7,18 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, relative, resolve, sep } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { chromium } from 'playwright-core'
 import { build } from 'rolldown'
 import { npmEnv } from './npm-env.ts'
+import { gzipLimits, sizeReport } from './size-budget.ts'
 
 type BrowserApi = typeof import('../packages/entry/src/index.ts') &
   Partial<typeof import('../packages/entry/src/full.ts')>
@@ -29,6 +31,8 @@ declare global {
 
 const info: {
   filename: string
+  entries: Record<string, string>
+  sizes: Record<string, { gzip: number }>
   sha256: string
   packageBytes: number
   version: string
@@ -37,7 +41,37 @@ const info: {
 const tgz = resolve('.artifacts', info.filename)
 assert.equal(info.sha256, createHash('sha256').update(readFileSync(tgz)).digest('hex'))
 assert.equal(info.packageBytes, readFileSync(tgz).length)
-const temp = mkdtempSync(join(tmpdir(), 'bd-consumer-'))
+const report = sizeReport(info)
+const { before, after, delta } = report.tarball
+console.log(`Size comparison: ${report.baseline} → ${info.version} (baseline: ${report.source})`)
+console.log(
+  `npm tarball: ${before} → ${after} B (Δ ${delta} B, ${((100 * delta) / before).toFixed(2)}%)`,
+)
+console.log('Individual entries and browser scripts (gzip level 9, bytes)')
+console.table(report.entries)
+
+const scripts = [
+  'better-drag.esm.js',
+  'better-drag.full.esm.js',
+  'better-drag.full.min.js',
+  'better-drag.min.js',
+]
+const published = join('browser', info.version)
+const generated = join('.artifacts', 'browser-builds')
+const expected = ['SHA256SUMS', ...scripts]
+for (const directory of [published, generated]) {
+  assert.deepEqual(readdirSync(directory).sort(), expected, directory)
+}
+const sums = scripts.map((file) => {
+  const body = readFileSync(join(published, file))
+  assert.ok(body.equals(readFileSync(join(generated, file))), `Stale browser build: ${file}`)
+  return `${createHash('sha256').update(body).digest('hex')}  ${file}\n`
+})
+for (const directory of [published, generated]) {
+  assert.equal(readFileSync(join(directory, 'SHA256SUMS'), 'utf8'), sums.join(''))
+}
+
+const temp = realpathSync(mkdtempSync(join(tmpdir(), 'bd-consumer-')))
 const run = (program: string, args: string[]) =>
   execFileSync(program, args, { cwd: temp, stdio: 'inherit', env: npmEnv })
 try {
@@ -55,8 +89,6 @@ try {
     name: string
     version: string
     license: string
-    unpkg: string
-    jsdelivr: string
     description: string
     peerDependencies: Record<string, string>
     peerDependenciesMeta: Record<string, { optional?: boolean }>
@@ -64,11 +96,23 @@ try {
     sideEffects: boolean
     exports: Record<string, unknown>
   } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
+  assert.equal(pkg.name, 'better-drag')
   assert.equal(pkg.version, info.version)
   assert.equal(pkg.license, 'MIT')
   assert.deepEqual(readFileSync(join(dir, 'LICENSE')), readFileSync('LICENSE'), 'Packaged LICENSE')
-  for (const cdn of ['unpkg', 'jsdelivr'] as const) {
-    assert.equal(pkg[cdn], './dist/better-drag.min.js', cdn)
+  for (const cdn of ['unpkg', 'jsdelivr']) assert.ok(!Object.hasOwn(pkg, cdn), cdn)
+  assert.ok(!existsSync(join(dir, 'dist')), 'Browser builds belong outside npm')
+  assert.deepEqual(
+    Object.keys(pkg.exports).sort(),
+    [...Object.keys(info.entries), './package.json'].sort(),
+  )
+  for (const [entry, path] of Object.entries(info.entries)) {
+    assert.deepEqual(pkg.exports[entry], {
+      types: `./${path}.d.ts`,
+      import: `./${path}.js`,
+      default: `./${path}.js`,
+    })
+    for (const ext of ['.d.ts', '.js']) assert.ok(existsSync(join(dir, path + ext)), entry + ext)
   }
   assert.deepEqual(Object.keys(pkg.dependencies ?? {}), [])
   assert.equal(pkg.sideEffects, false)
@@ -142,30 +186,19 @@ if(typeof document!=='undefined')drag('.box', options)
     const blocks = Array.from(input.matchAll(/^`{3}(tsx?)\n([\s\S]*?)^`{3}/gm))
     if (path.startsWith('README')) {
       const packed = readFileSync(join(dir, path), 'utf8')
-      for (const [, target] of input.matchAll(
-        /\]\(((?:docs\/|tests\/|reports\/|GLOSSARY\.md)[^)]*)\)/g,
-      )) {
-        assert.ok(target)
-        if (target.startsWith('docs/brand/')) continue
-        assert.ok(
-          packed.includes(
-            `](https://github.com/RunWorldZBL/better-drag/blob/${info.revision}/${target})`,
-          ),
-          `Unresolved link in ${path}: ${target}`,
-        )
-      }
-      // GitHub hosts the media. The tarball must retain the playable destinations
-      // without linking to brand assets that are absent from the installed package.
-      const cards = Array.from(
-        input.matchAll(/\[!\[([^\]]+)\]\(docs\/brand\/[^)]+\)\]\((https:\/\/[^)]+)\)/g),
-      )
-      assert.ok(cards.length > 0, `Expected linked demos in ${path}`)
-      for (const [, label, url] of cards)
-        assert.ok(packed.includes(`[${label}](${url})`), `Missing packaged demo link: ${label}`)
-      assert.ok(!packed.includes('/docs/brand/'))
+      const repo = 'https://github.com/RunWorldZBL/better-drag'
+      assert.ok(packed.includes(`${repo}/tree/${info.revision}/browser/${info.version}`), path)
+      assert.ok(packed.includes(`${repo}/blob/${info.revision}/docs/changes.md`), path)
+      assert.ok(packed.includes(`npm install ./${info.filename}`), path)
+      assert.ok(packed.includes('npm install better-drag@1.0.0'), path)
+      assert.doesNotMatch(packed, /\{\{|docs\/brand\/|better-drag\/dist\//)
+      const examples = Array.from(packed.matchAll(/^`{3}(tsx?)\n([\s\S]*?)^`{3}/gm))
+      assert.ok(examples.length, `No packaged example in ${path}`)
+      // Keep exercising the complete GitHub examples and the shorter npm examples.
       assert.ok(blocks[0]?.[2] && blocks[1]?.[2], 'Expected two example blocks')
       blocks[0][2] += `\n${blocks[1][2]}`
       blocks.splice(1, 1)
+      blocks.push(...examples)
     }
     for (const [_, language, body] of blocks) {
       assert.ok(language && body)
@@ -188,6 +221,39 @@ if(typeof document!=='undefined')drag('.box', options)
     /createPreviewQueue|onGesture|aria-grabbed|application\/json|devtools\/|react-dom|useDragEffect|vDrag|vue/,
   )
   assert.ok(text.length < 45000)
+  // Measure each named hook from the installed tarball without its framework.
+  // Check external imports as well as bundled modules: neither may leak the other adapter.
+  for (const framework of ['react', 'vue'] as const) {
+    const input = join(temp, `use-drag-${framework}.ts`)
+    writeFileSync(
+      input,
+      `import { useDrag } from 'better-drag/${framework}'; export const hook = useDrag`,
+    )
+    const { output } = await build({
+      input,
+      external: [/^react($|\/)/, /^react-native($|\/)/, /^vue($|\/)/],
+      write: false,
+      output: { format: 'esm', minify: true },
+    })
+    const [chunk] = output
+    assert.ok(output.length === 1 && chunk.type === 'chunk')
+    assert.ok(chunk.imports.includes(framework))
+    for (const name of chunk.imports)
+      assert.ok(name === framework || name.startsWith(`${framework}/`), name)
+    const directories = new Set<string>()
+    for (const [id, module] of Object.entries(chunk.modules)) {
+      if (id === input || !module.renderedLength) continue
+      const directory = relative(dir, id).split(sep)[0]
+      assert.ok(directory)
+      directories.add(directory)
+      if (directory === framework) assert.deepEqual(module.renderedExports, ['useDrag'])
+    }
+    assert.deepEqual(directories, new Set(['core', 'web', framework]))
+    const gzip = gzipSync(chunk.code, { level: 9 }).length
+    const limit = gzipLimits[`./${framework}`]
+    assert.ok(gzip <= limit, `${framework} useDrag: ${gzip} gzip bytes exceeds ${limit}`)
+    console.log(`${framework} useDrag: ${gzip} gzip bytes without framework`)
+  }
   for (const dep of ['@types', 'react', 'react-dom', 'react-native']) {
     symlinkSync(resolve('node_modules', dep), join(temp, 'node_modules', dep), 'dir')
   }
@@ -221,18 +287,16 @@ export const api = [createNativeDrag, NativeDragView, useNativeDrag, useNativeGe
   assert.ok(effect.output[0].code.length < 1000, 'A custom effect should not bundle drag')
   const browser = await chromium.launch({ channel: 'chrome', headless: true })
   try {
-    const base = `https://cdn.invalid/${pkg.name}@${pkg.version}/`
-    for (const [file, full] of [
-      [pkg.unpkg, false],
-      ['./dist/better-drag.full.min.js', true],
-      ['./dist/better-drag.esm.js', false],
-      ['./dist/better-drag.full.esm.js', true],
-    ] as const) {
+    for (const file of scripts) {
+      const full = file.includes('.full.')
       const page = await browser.newPage()
-      const url = new URL(file, base).href
-      const body = readFileSync(join(dir, file))
-      // Serve only this installed file. A standalone build cannot fetch extra chunks.
+      const url = `https://browser.invalid/${info.version}/${file}`
+      const body = readFileSync(join(published, file))
+      const requests: string[] = []
+      // Only the checked-in standalone file is available. No network or extra chunks.
+      await page.context().setOffline(true)
       await page.route('**/*', (route) => {
+        requests.push(route.request().url())
         if (route.request().url() !== url) return route.abort()
         return route.fulfill({
           body,
@@ -262,13 +326,14 @@ export const api = [createNativeDrag, NativeDragView, useNativeDrag, useNativeGe
         x: 76,
         y: 69,
       })
+      assert.deepEqual(requests, [url])
       await page.close()
     }
   } finally {
     await browser.close()
   }
   console.log(
-    'Offline npm consumer, MIT license, CDN paths, browser scripts and ESM, NodeNext types and tree shaking passed.',
+    'Offline npm consumer, MIT license, standalone browser scripts and ESM, NodeNext types and tree shaking passed.',
   )
 } finally {
   rmSync(temp, { recursive: true, force: true })
