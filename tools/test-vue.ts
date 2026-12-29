@@ -9,6 +9,7 @@ import { createServer, preview } from 'vite'
 import { npmEnv } from './npm-env.ts'
 
 declare const events: string[]
+declare function changeTarget(next: 'A' | 'B'): void
 declare function relocate(): void
 declare function update(name: string): void
 declare function replace(): void
@@ -67,6 +68,40 @@ test('Vue attaches one controller per element, cancels on replacement and detach
   assert.equal(await offset(), start + 8)
   await badge.press('ArrowRight')
   assert.equal(await offset(), start + 13)
+  for (const [id, expected] of [
+    ['grid', '60'],
+    ['point', '55'],
+  ] as const) {
+    await t.test(`retargets an in-flight snap after editing a nested ${id}`, async () => {
+      const item = page.locator(`#${id}`)
+      const box = await item.boundingBox()
+      assert.ok(box)
+      await page.mouse.move(box.x + 10, box.y + 8)
+      await page.mouse.down()
+      await page.mouse.move(box.x + 78, box.y + 8)
+      await page.mouse.up()
+      await page.waitForFunction((id) => document.getElementById(id)?.textContent !== '-1', id, {
+        timeout: 5000,
+      })
+      assert.equal(await item.textContent(), expected)
+    })
+  }
+  await t.test('replacing a nested handoff target cancels the old recipient', async () => {
+    const first = page.locator('#first')
+    const second = page.locator('#second')
+    const box = await page.locator('#source').boundingBox()
+    assert.ok(box)
+    await page.evaluate(() => changeTarget('A'))
+    await page.mouse.move(box.x + 10, box.y + 8)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 78, box.y + 8)
+    assert.equal((await first.boundingBox())?.x, box.x + 68)
+    await page.evaluate(() => changeTarget('B'))
+    await page.mouse.move(box.x + 110, box.y + 8)
+    await page.mouse.up()
+    assert.equal((await first.boundingBox())?.x, box.x)
+    assert.equal((await second.boundingBox())?.x, box.x + 32)
+  })
   await page.evaluate(() => unmount())
   assert.equal(await badgeElement.evaluate((el) => el.getAttribute('tabindex')), null)
   assert.equal(await page.evaluate(() => active()), false)

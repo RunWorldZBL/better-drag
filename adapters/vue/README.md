@@ -1,8 +1,8 @@
 # @better-drag/vue
 
-Vue 3 的 `useDrag` 和 `v-drag`。这是本地开发包，尚未发布到 npm。使用官网 Vue 起步项目中附带的压缩包，或在 [Better Drag 源码仓](https://github.com/RunWorldZBL/better-drag) 运行 `./tools/dev install --frozen-lockfile`、`./tools/dev build` 和 `./tools/dev build:vue`，将 `.artifacts/better-drag-vue-1.0.0-dev.0.tgz` 复制到你的 Vue 项目根目录。
+提供 `useDrag` 和 `v-drag`，需要 Vue `^3.5.0` 和 Better Drag 1.x。这是本地开发包，尚未发布到 npm。使用官网 Vue 起步项目中附带的压缩包，或在 [Better Drag 源码仓](https://github.com/RunWorldZBL/better-drag) 运行 `./tools/dev install --frozen-lockfile`、`./tools/dev build` 和 `./tools/dev build:vue`，将 `.artifacts/better-drag-vue-1.0.0-dev.0.tgz` 复制到你的 Vue 项目根目录。
 
-This preview is available as a local tarball. Copy it from the Vue starter ZIP or the build output into your Vue 3 project. Install it alongside Better Drag 1.x.
+This preview is available as a local tarball. Copy it from the Vue starter ZIP or the build output into your project. It requires Vue `^3.5.0` and Better Drag 1.x.
 
 ```sh
 npm install better-drag@1.0.0 ./better-drag-vue-1.0.0-dev.0.tgz
