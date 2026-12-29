@@ -1,0 +1,84 @@
+:root {
+  font:
+    16px / 1.5 system-ui,
+    sans-serif;
+  color: #162f35;
+  background: #f7faf9;
+}
+body,
+h1,
+h2,
+p {
+  margin: 0;
+}
+main {
+  width: min(32rem, 90%);
+  margin: 5vh auto;
+}
+small {
+  color: #087661;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+}
+h1 {
+  margin: 8px 0;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+}
+h2 {
+  font:
+    600 1rem ui-monospace,
+    monospace;
+}
+label,
+section {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+button,
+select {
+  color: inherit;
+  background: white;
+  padding: 7px 10px;
+  border: 1px solid #8ca4a3;
+  border-radius: 9px;
+  font: inherit;
+  cursor: pointer;
+}
+button {
+  margin-left: auto;
+}
+.board {
+  width: 100%;
+  height: 188px;
+  border-radius: 16px;
+  background: radial-gradient(#aecbc4 1px, transparent 1px) center / 16px 16px #e1f2ed;
+}
+.lane {
+  height: 76px;
+}
+.tile {
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 76px;
+  background: #087661;
+  color: white;
+  border-radius: 16px;
+  font-weight: 650;
+  cursor: grab;
+  user-select: none;
+}
+.lane .tile {
+  background: #254164;
+}
+.tile:active {
+  cursor: grabbing;
+}
+:focus-visible {
+  outline: 3px solid #122b42;
+  outline-offset: 3px;
+}

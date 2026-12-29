@@ -4,6 +4,7 @@
   "exclude": [
     "packages/react-native/**",
     "examples/native/**",
+    "examples/starters/vue/**",
     "examples/starters/angular/**",
     "examples/starters/svelte/**",
     "examples/starters/solid/**",
@@ -20,6 +21,8 @@
   "compilerOptions": {
     "paths": {
       "subject/*": ["./packages/*"],
+      "vue": ["./tests/vue/node_modules/vue"],
+      "@better-drag/vue": ["./adapters/vue/src/index.ts"],
       "better-drag": ["./packages/entry/src/index.ts"],
       "better-drag/react": ["./packages/react/src/index.tsx"]
     }

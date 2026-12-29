@@ -13,7 +13,10 @@ test('React strict mode, render count, prop updates during drag, primitive, and 
     configFile: false,
     server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
     logLevel: 'error',
-    optimizeDeps: { include: ['react', 'react-dom/client', 'react/jsx-runtime'] },
+    optimizeDeps: {
+      entries: ['tests/react/index.html'],
+      include: ['react', 'react-dom/client', 'react/jsx-runtime'],
+    },
   })
   await server.listen()
   t.after(() => server.close())
