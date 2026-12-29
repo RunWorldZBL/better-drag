@@ -1,11 +1,11 @@
 # 核心与平台架构
 
-**状态**　开发预览已提供 12 个入口。类型与实现随同一个包构建，公开用法见[入口选择](../README.md)。
+**状态**　开发预览已提供 13 个入口。类型与实现随同一个包构建，公开用法见[入口选择](../README.md)。
 
 ## 依赖方向
 
 ```text
-React → Web input ─────┐
+React / Vue → Web ─────┐
 React Native adapter ──┼→ session + gestures → constraints / physics → movement
 Custom input ──────────┘         ↓                         ↓
                              ownership                effect requests
@@ -16,7 +16,7 @@ Custom input ──────────┘         ↓                      
 | 模块边界 | 负责 | 不带入核心 |
 | --- | --- | --- |
 | `packages/core` | 输入样本、拖动会话、坐标映射、约束、物理求解、结果和原因 | DOM、React、Node、样式、全局单例 |
-| Web / React | DOM 坐标、指针捕获与取消、焦点键盘、滚动政策、订阅和卸载 | 每帧强制组件渲染 |
+| Web / React / Vue | DOM 坐标、指针捕获与取消、焦点键盘、滚动政策、订阅和卸载 | 每帧强制组件渲染 |
 | React Native | 响应系统、逻辑像素、Animated、帧调度、无障碍增减 | 平台 UI 设计和应用状态 |
 | 可选模块 | 手势组合、拖放、排序、变换、异步协调和 DevTools | 未启用模块的副作用与远程上报 |
 

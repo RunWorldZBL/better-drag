@@ -1,9 +1,19 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { gzipSync } from 'node:zlib'
 import { chromium } from 'playwright-core'
 import { build } from 'rolldown'
 import { npmEnv } from './npm-env.ts'
@@ -63,11 +73,27 @@ try {
   assert.deepEqual(Object.keys(pkg.dependencies ?? {}), [])
   assert.equal(pkg.sideEffects, false)
   assert.match(pkg.description, /framework.agnostic/i)
-  assert.deepEqual(Object.keys(pkg.peerDependencies).sort(), ['react', 'react-native'])
+  assert.deepEqual(Object.keys(pkg.peerDependencies).sort(), ['react', 'react-native', 'vue'])
+  // npm resolves peers for the whole package, including unimported entries.
+  // A Vue 3.5 minimum here prevents Vue 2 and 3.4 apps using the Web API from installing.
+  assert.equal(pkg.peerDependencies.vue, '*')
+  assert.deepEqual(pkg.exports['./vue'], {
+    types: './vue/index.d.ts',
+    import: './vue/index.js',
+    default: './vue/index.js',
+  })
+  const vue = join(dir, 'vue')
+  const files = readdirSync(vue).sort()
+  assert.deepEqual(files, ['index.d.ts', 'index.js'])
+  const adapter = Buffer.concat(files.map((file) => readFileSync(join(vue, file))))
+  assert.ok(
+    gzipSync(adapter, { level: 9 }).length <= 2048,
+    'Keep Vue JS and types within 2 KiB gzip',
+  )
   for (const peer of Object.keys(pkg.peerDependencies)) {
     assert.equal(pkg.peerDependenciesMeta[peer]?.optional, true, peer)
   }
-  for (const entry of ['vue', 'angular', 'svelte', 'solid']) {
+  for (const entry of ['angular', 'svelte', 'solid']) {
     assert.ok(!existsSync(join(dir, entry)))
     assert.ok(!Object.hasOwn(pkg.exports, `./${entry}`), `Keep ${entry} outside the main tarball`)
   }
@@ -159,7 +185,7 @@ if(typeof document!=='undefined')drag('.box', options)
   const text = output.output[0].code
   assert.doesNotMatch(
     text,
-    /createPreviewQueue|onGesture|aria-grabbed|application\/json|devtools\/|react-dom/,
+    /createPreviewQueue|onGesture|aria-grabbed|application\/json|devtools\/|react-dom|useDragEffect|vDrag|vue/,
   )
   assert.ok(text.length < 45000)
   for (const dep of ['@types', 'react', 'react-dom', 'react-native']) {
@@ -180,6 +206,19 @@ export const node=createElement(Draggable,{options:{bounds:'parent'}})`,
 export const api = [createNativeDrag, NativeDragView, useNativeDrag, useNativeGestures, NativeGestureView]`,
   )
   typecheck('--skipLibCheck', '--lib', 'es2022', 'native.mts')
+  // Verify existing consumers above without Vue, then check the opt-in subpath.
+  symlinkSync(resolve('tests/vue/node_modules/vue'), join(temp, 'node_modules/vue'), 'dir')
+  copyFileSync('tests/vue/ssr.ts', join(temp, 'ssr.ts'))
+  typecheck('--types', 'node', 'ssr.ts')
+  writeFileSync(join(temp, 'effect.ts'), "export { useDragEffect } from 'better-drag/vue'")
+  const effect = await build({
+    input: join(temp, 'effect.ts'),
+    external: ['vue'],
+    write: false,
+    output: { format: 'esm', minify: true },
+  })
+  assert.match(effect.output[0].code, /useDragEffect/)
+  assert.ok(effect.output[0].code.length < 1000, 'A custom effect should not bundle drag')
   const browser = await chromium.launch({ channel: 'chrome', headless: true })
   try {
     const base = `https://cdn.invalid/${pkg.name}@${pkg.version}/`

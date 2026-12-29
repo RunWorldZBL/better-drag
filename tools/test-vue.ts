@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
@@ -9,6 +10,7 @@ import { unzipSync } from '../tests/vue/archive.ts'
 import { npmEnv } from './npm-env.ts'
 
 declare const events: string[]
+declare const effects: string[]
 declare function changeTarget(next: 'A' | 'B'): void
 declare function relocate(): void
 declare function update(name: string): void
@@ -25,7 +27,7 @@ test('Vue attaches one controller per element, cancels on replacement and detach
     resolve: {
       dedupe: ['vue'],
       alias: {
-        '@better-drag/vue': resolve('adapters/vue/src/index.ts'),
+        'better-drag/vue': resolve('.artifacts/package/vue/index.js'),
         'better-drag': resolve('.artifacts/package/entry/src/index.js'),
       },
     },
@@ -54,6 +56,11 @@ test('Vue attaches one controller per element, cancels on replacement and detach
   assert.deepEqual(await page.evaluate(() => events.slice(-2)), ['A 30,10', 'B 60,30'])
   await page.evaluate(() => replace())
   await page.mouse.up()
+  assert.deepEqual(await page.evaluate(() => effects), [
+    'mount Drag 0',
+    'cleanup Drag 0',
+    'mount Drag 1',
+  ])
   assert.deepEqual(await page.evaluate(() => events.slice(-3)), ['B 60,30', 'B 10,0', 'destroyed'])
   assert.equal(await old.evaluate((el) => el.getAttribute('tabindex')), null)
   await page.evaluate(() => update('C'))
@@ -107,11 +114,17 @@ test('Vue attaches one controller per element, cancels on replacement and detach
   await page.evaluate(() => unmount())
   assert.equal(await badgeElement.evaluate((el) => el.getAttribute('tabindex')), null)
   assert.equal(await page.evaluate(() => active()), false)
+  assert.deepEqual(await page.evaluate(() => effects), [
+    'mount Drag 0',
+    'cleanup Drag 0',
+    'mount Drag 1',
+    'cleanup Drag 1',
+  ])
   assert.deepEqual(errors, [])
 })
 
 test('the Vue starter ZIP installs, renders on the server and builds a working production app', async (t) => {
-  const { version } = JSON.parse(readFileSync('adapters/vue/package.json', 'utf8'))
+  const { version, filename } = JSON.parse(readFileSync('.artifacts/artifact.json', 'utf8'))
   const zip = readFileSync(`.artifacts/better-drag-vue-starter-${version}.zip`)
   const root = mkdtempSync(resolve('.artifacts/vue-consumer-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
@@ -119,12 +132,19 @@ test('the Vue starter ZIP installs, renders on the server and builds a working p
     assert.match(name, /^[\w.-]+$/)
     writeFileSync(join(root, name), file)
   }
+  const tgz = readFileSync(join(root, filename))
+  assert.deepEqual(tgz, readFileSync(join('.artifacts', filename)))
+  const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'))
+  assert.equal(
+    lock.packages['node_modules/better-drag'].integrity,
+    `sha512-${createHash('sha512').update(tgz).digest('base64')}`,
+  )
   const options = { cwd: root, env: npmEnv, stdio: 'inherit' } as const
   execFileSync('npm', ['ci', '--ignore-scripts', '--no-fund', '--no-audit'], options)
-  for (const file of ['index.js', 'index.d.ts', 'README.md', 'LICENSE']) {
+  for (const file of ['vue/index.js', 'vue/index.d.ts', 'package.json', 'README.md', 'LICENSE']) {
     assert.deepEqual(
-      readFileSync(join(root, 'node_modules/@better-drag/vue', file)),
-      readFileSync(join('.artifacts/vue-package', file)),
+      readFileSync(join(root, 'node_modules/better-drag', file)),
+      readFileSync(join('.artifacts/package', file)),
     )
   }
   execFileSync('npm', ['run', 'build'], options)
