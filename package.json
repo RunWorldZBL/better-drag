@@ -24,7 +24,7 @@
     "soak": "node tools/soak.ts",
     "test:performance": "node --test tests/performance/*.test.ts",
     "test:native": "node tools/native.ts test",
-    "test:browser": "node --test --test-concurrency=1 tools/test-web.ts tools/test-react.ts && node tools/test-gestures.ts && node tools/test-dnd.ts",
+    "test:browser": "node --test --test-concurrency=1 tools/test-web.ts tools/test-react.ts && node tools/test-gestures.ts && node tools/test-dnd.ts && node tools/test-web-starters.ts",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "check:all": "pnpm check && pnpm test:package && pnpm test:browser && pnpm test:performance && pnpm build:vue && pnpm test:vue"
   },

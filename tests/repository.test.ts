@@ -33,6 +33,10 @@ test('new source, tests and tooling use TypeScript by default', () => {
     'tests/comparisons/tsconfig.json',
     // test:vue runs vue-tsc on the extracted starter, including the SFC template.
     'examples/starters/vue/tsconfig.json',
+    // tools/test-web-starters.ts builds these against their own framework and the published package.
+    'examples/starters/angular/tsconfig.json',
+    'examples/starters/solid/tsconfig.json',
+    'examples/starters/svelte/tsconfig.json',
   ]) {
     const project = ts.getParsedCommandLineOfConfigFile(
       join(root, config),
@@ -43,6 +47,11 @@ test('new source, tests and tooling use TypeScript by default', () => {
           assert.fail(ts.flattenDiagnosticMessageText(error.messageText, '\n'))
         },
       },
+      undefined,
+      undefined,
+      config === 'examples/starters/svelte/tsconfig.json'
+        ? [{ extension: '.svelte', isMixedContent: true, scriptKind: ts.ScriptKind.Deferred }]
+        : undefined,
     )
     assert.ok(project?.options.strict && !project.options.noCheck, config)
     for (const file of project.fileNames) checked.add(resolve(file))
@@ -51,7 +60,7 @@ test('new source, tests and tooling use TypeScript by default', () => {
   checked.add(join(root, 'tests/native/render.test.tsx'))
   const uncovered = files.filter(
     (file) =>
-      /\.(?:[cm]?ts|tsx)$/i.test(file) &&
+      /\.(?:[cm]?ts|tsx|svelte)$/i.test(file) &&
       existsSync(join(root, file)) &&
       !checked.has(join(root, file)),
   )
