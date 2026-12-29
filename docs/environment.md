@@ -76,3 +76,9 @@ xcrun simctl list devices available
 ## Continuous integration
 
 [PR 工作流](../.github/workflows/verify.yml) 与[模板](ci/verify.yml)先安装两份锁定的依赖，再运行整仓检查和对比测试。工作流只申请读取权限，不发布工件。
+
+### 独立框架示例
+
+安装仓库依赖后，用 `./tools/dev exec node tools/test-web-starters.ts` 复验 Angular、Svelte、SolidJS。需要能从 npm 公共源安装依赖，并已安装 Chrome，或用 `CHROME_PATH` 指定 Chromium 可执行文件。
+
+脚本分别将示例复制到临时目录，按各自的锁文件运行 `npm ci` 和 `npm run build`，再用浏览器检查拖动边界、键盘、卸载和重新挂载。三个示例的严格类型检查在各自的构建中执行，CI 在整仓检查的 `test:browser` 阶段自动运行此命令。

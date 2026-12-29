@@ -1,0 +1,68 @@
+body {
+  margin: 0;
+  background: #f5f7fb;
+  color: #17203a;
+  font:
+    1rem / 1.5 system-ui,
+    sans-serif;
+}
+
+main {
+  max-width: 32rem;
+  margin: 10vh auto;
+  padding: 0 1.25rem;
+}
+
+small {
+  color: #3044ad;
+  font-weight: 700;
+}
+
+h1 {
+  margin: 0.4rem 0;
+}
+
+.grid {
+  height: 240px;
+  border: 1px solid #c8d0e8;
+  border-radius: 1rem;
+  background: radial-gradient(#c8d0e8 1px, transparent 1px) 0 0 / 20px 20px white;
+}
+
+section {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 72px;
+  border-radius: 1rem;
+  background: #3044ad;
+  color: white;
+  font-weight: 650;
+  user-select: none;
+  cursor: grab;
+}
+
+section:active {
+  cursor: grabbing;
+}
+
+:focus-visible {
+  outline: 3px solid #18245f;
+  outline-offset: 3px;
+}
+
+output {
+  display: block;
+  margin: 1rem 0;
+  font-variant-numeric: tabular-nums;
+}
+
+button {
+  border: 1px solid #c8d0e8;
+  border-radius: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: white;
+  color: #24358a;
+  font: inherit;
+  cursor: pointer;
+}
