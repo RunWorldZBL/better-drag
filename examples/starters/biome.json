@@ -1,0 +1,10 @@
+{
+  "extends": "//",
+  "html": { "experimentalFullSupportEnabled": true },
+  "overrides": [
+    {
+      "includes": ["svelte/*.svelte"],
+      "html": { "formatter": { "enabled": true } }
+    }
+  ]
+}

@@ -4,6 +4,9 @@
   "exclude": [
     "packages/react-native/**",
     "examples/native/**",
+    "examples/starters/angular/**",
+    "examples/starters/svelte/**",
+    "examples/starters/solid/**",
     "tests/native/**",
     "tests/core/**",
     "**/node_modules/**",

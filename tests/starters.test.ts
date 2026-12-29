@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
-for (const starter of ['typescript', 'react']) {
+for (const starter of ['typescript', 'react', 'angular', 'svelte', 'solid']) {
   test(`${starter} starter uses the published package without workspace aliases`, () => {
     const root = new URL(`../examples/starters/${starter}/`, import.meta.url)
     const read = (name: string) => readFileSync(new URL(name, root), 'utf8')
