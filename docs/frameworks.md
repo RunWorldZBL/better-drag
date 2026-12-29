@@ -6,7 +6,7 @@ Better Drag 的 Web API 接受真实 DOM 元素。JavaScript 可以直接调用�
 | --- | --- | --- |
 | JavaScript / TypeScript | [Web API](web.md) · `better-drag` | ES 模块、浏览器脚本、TypeScript 6.0.3 编译和浏览器交互 |
 | React | [内置可选绑定](web.md) · `better-drag/react` | 19.3.1，挂载、拖动、更新与清理 |
-| Vue 3 | [内置可选绑定](../adapters/vue/README.md) · `better-drag/vue`（1.1.0-dev.0） | 3.5.0、3.5.48，组合式函数、指令、服务端渲染、拖动和卸载 |
+| Vue 3 | [内置可选绑定](../adapters/vue/README.md) · `better-drag/vue`（1.1.0-dev.1） | 3.5.0、3.5.48，组合式函数、指令、服务端渲染、拖动和卸载 |
 | Angular | [Web API 示例](../examples/starters/angular/README.md) · `afterNextRender` / `DestroyRef` | 22.3.4，构建、拖动、卸载和重新挂载 |
 | Svelte | [Web API 示例](../examples/starters/svelte/README.md) · `{@attach}` | 5.63.0，构建、拖动、卸载和重新挂载 |
 | SolidJS | [Web API 示例](../examples/starters/solid/README.md) · `onMount` / `onCleanup` | 1.9.21，构建、拖动、卸载和重新挂载 |

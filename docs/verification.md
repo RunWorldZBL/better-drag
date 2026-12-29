@@ -1,5 +1,9 @@
 # 发布验收
 
+## 1.1.0-dev.1 预览
+
+用 `./tools/dev check:all` 复验[主包](../tools/test-package.ts)和[预算](../tools/size-budget.ts)。核对主包下载大小、模块和类型声明、零运行时依赖、React 和 Vue 按需打包、[浏览器下载文件](../browser/README.md)的摘要与脱网挂载。保留历史版本的原始性能报告。压缩包、开发者解压后的文件总大小和单个入口编译后的 gzip 各自衡量不同的成本。
+
 ## 1.1.0-dev.0 预览
 
 运行 `./tools/dev check:all`。空项目安装仅包含主包。复验 Vue 的可选同级依赖、服务端渲染、手势挂载和清理，以及其他框架的安装与交互。已有报告保留 dev.4 实测版本和原始数据。
@@ -63,7 +67,7 @@ dev.2 时在相同核心、手势和原生模块上运行原生模板类型检�
 | 逻辑与类型 | `./tools/dev typecheck`、`./tools/dev test` | 核心在无 DOM、无 Node 全局类型环境编译。覆盖阈值、轨迹、手势竞争、重入、受控回传、物理、树、虚拟索引、录制及预览过期。 |
 | Web 与 React | `node --test --test-concurrency=1 tools/test-web.ts tools/test-react.ts` | Chrome 中验证连续和分段交接、按键、取消、动画、卸载、动态组、插件清理、Strict Mode 与重渲染。 |
 | 多指、几何与投放 | `node tools/test-gestures.ts`、`node tools/test-dnd.ts` | 真实浏览器里的鼠标、键盘、模拟触摸和定向合成事件。覆盖独立触点中断、旋转、树和网格、复制、多选、虚拟窗口、文件及异步否决。 |
-| 可安装包 | `./tools/dev build`、`./tools/dev test:package` | 在空项目中使用 npm 默认的 peer 解析，确认只安装 Better Drag。验证 SHA-256、13 个模块入口、两份独立浏览器脚本、NodeNext、框架类型、文档代码与 Tree Shaking。每个入口独立执行[体积预算](../tools/size-budget.ts)。 |
+| 可安装包 | `./tools/dev build`、`./tools/dev test:package` | 在空项目中使用 npm 默认的 peer 解析，确认只安装 Better Drag。验证 SHA-256、13 个模块入口、四份独立浏览器文件（基础与完整版各提供全局脚本和 ES 模块）、NodeNext、框架类型、文档代码与 Tree Shaking。每个入口独立执行[体积预算](../tools/size-budget.ts)。 |
 | 原生 | [原生操作手册](native.md) | iOS 27 与 Android API 34 专用模拟器运行离线应用，覆盖拖动、复位、双指缩放与旋转。Android 另测先单指再加指。 |
 | 性能 | [环境与指标](performance.md)、[样本](../reports/performance.json) | 三引擎无头检查、60/120 Hz 逻辑回放和 60/120/144 Hz 前台实屏对照分开记录。短期 15,000 次创建销毁与[两小时驻留](../reports/soak.json)分开测量。长测 240 轮，逐项复算 25 个样本，监听器与节点净增均为 0。 |
 

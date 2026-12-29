@@ -108,11 +108,13 @@ export function verifyPromotion(subject: RuntimeInfo, original: Manifest, curren
   assert.equal(subject.version, measured.version)
   assert.equal(original.version, measured.version)
   assert.equal(original.name, 'better-drag')
+  // Browser bundles now live outside npm. Only their two CDN defaults are retired.
+  const { unpkg: _unpkg, jsdelivr: _jsdelivr, ...runtime } = original
   assert.deepEqual(current, {
-    ...original,
+    ...runtime,
     // Vue is a separate entry. The measured runtime and its lockfile are
     // still checked below against the dev.4 inputs, byte for byte.
-    version: '1.1.0-dev.0',
+    version: '1.1.0-dev.1',
     peerDependencies: { ...(original.peerDependencies as object), vue: '*' },
     peerDependenciesMeta: { ...(original.peerDependenciesMeta as object), vue: { optional: true } },
     homepage: 'https://runworldzbl.github.io/better-drag-site/',

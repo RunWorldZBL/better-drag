@@ -42,7 +42,7 @@ npm install better-drag
 
 [npm 1.0.0](https://www.npmjs.com/package/better-drag/v/1.0.0) · For offline use, run `npm pack better-drag@1.0.0` while online, copy the archive into your app, then run `npm install ./better-drag-1.0.0.tgz`.
 
-**Vue 3 preview** · Run `./tools/dev build` in this repository. Copy the archive from `.artifacts` and install it with `npm install ./better-drag-1.1.0-dev.0.tgz`. This local build adds `better-drag/vue` for Vue 3.5+. The npm release above still supports Vue via the Web API.
+**Vue 3 preview** · Run `./tools/dev build` in this repository. Copy the archive from `.artifacts` and install it with `npm install ./better-drag-1.1.0-dev.1.tgz`. This local build adds `better-drag/vue` for Vue 3.5+. The npm release above still supports Vue via the Web API.
 
 ```ts
 import { drag } from 'better-drag'
@@ -108,7 +108,7 @@ The optional preview queue can flush a single control on release while other con
 | `better-drag/core` | Sessions, velocity, geometry, motion presets, constraints |
 | `better-drag/web` | Element or group bindings, live selectors, handoff and plugins |
 | `better-drag/react` | `useDrag` and an unstyled `Draggable` |
-| `better-drag/vue` | Vue 3 · `useDrag`, `vDrag`, `useDragEffect` (1.1.0-dev.0) |
+| `better-drag/vue` | Vue 3 · `useDrag`, `vDrag`, `useDragEffect` (1.1.0-dev.1) |
 | `better-drag/react-native` | Native responders, hooks and components for [iOS and Android](docs/native.md) |
 | `better-drag/gestures` | [Recognition, composition, transforms, resizing and alignment](docs/gestures.md) |
 | `better-drag/dnd` | [Lists, grids, trees, virtual lists, drop zones and file input](docs/dnd.md) |
@@ -117,7 +117,9 @@ The optional preview queue can flush a single control on release while other con
 | `better-drag/devtools` | Local observation, command recording and deterministic replay |
 | `better-drag/full` | All non-framework entries for the browser |
 
-The Vue, React and React Native adapters use optional peer dependencies. Web projects can use the library without installing a framework. The package includes ESM, declarations and standalone browser builds. Copy `dist/better-drag.min.js` or `dist/better-drag.full.min.js` to your own assets or a versioned CDN location. Both expose `BetterDrag`. For ES module scripts use the matching `.esm.js` file.
+React, Vue and React Native are optional peers supplied by the app. Web projects can use the library without a framework.
+
+**Using a browser script**　Choose a basic or full build, either a global script or an ES module, from [GitHub browser downloads](browser/README.md). Save the file, check it against `SHA256SUMS` and serve it from your own static directory. Starting with 1.1.0-dev.1, npm packages omit `dist/` and the default CDN script. Published 1.0.0 remains unchanged.
 
 </details>
 

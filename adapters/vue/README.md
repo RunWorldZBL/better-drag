@@ -1,11 +1,11 @@
 # better-drag/vue
 
-Vue 3.5 起的 3.x 项目可使用主包预览版。复制 [Vue 起步项目](../../examples/starters/vue/README.md) ZIP 中的 `better-drag-1.1.0-dev.0.tgz` 到项目根目录，也可在库源码仓运行 `./tools/dev install --frozen-lockfile` 和 `./tools/dev build`，从 `.artifacts` 获取同一主包。此预览尚未发布到 npm。
+Vue 3.5 起的 3.x 项目可使用主包预览版。复制 [Vue 起步项目](../../examples/starters/vue/README.md) ZIP 中的 `better-drag-1.1.0-dev.1.tgz` 到项目根目录，也可在库源码仓运行 `./tools/dev install --frozen-lockfile` 和 `./tools/dev build`，从 `.artifacts` 获取同一主包。此预览尚未发布到 npm。
 
 For Vue `^3.5.0`, copy the preview tarball from the Vue starter ZIP or build it locally. The Vue bindings ship in the main package. Only importing `better-drag/vue` requires Vue.
 
 ```sh
-npm install ./better-drag-1.1.0-dev.0.tgz
+npm install ./better-drag-1.1.0-dev.1.tgz
 ```
 
 ```vue

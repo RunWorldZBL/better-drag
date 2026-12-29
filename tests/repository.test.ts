@@ -22,7 +22,22 @@ test('new source, tests and tooling use TypeScript by default', () => {
   const javascript = files.filter(
     (file) => /\.(?:[cm]?js|jsx)$/i.test(file) && existsSync(join(root, file)),
   )
-  assert.deepEqual(javascript, [], 'Use .ts or .tsx. Document any tool-required JS exception here.')
+  // GitHub downloads must run directly in a browser. Only these generated
+  // outputs are JS. The package test reproduces them from TypeScript.
+  const downloads = [
+    'browser/1.1.0-dev.1/better-drag.esm.js',
+    'browser/1.1.0-dev.1/better-drag.full.esm.js',
+    'browser/1.1.0-dev.1/better-drag.full.min.js',
+    'browser/1.1.0-dev.1/better-drag.min.js',
+  ]
+  assert.deepEqual(javascript.sort(), downloads, 'Use .ts or .tsx for source and tooling')
+  const checksums = downloads.map((file) => {
+    const digest = createHash('sha256')
+      .update(readFileSync(join(root, file)))
+      .digest('hex')
+    return `${digest}  ${posix.basename(file)}\n`
+  })
+  assert.equal(read('browser/1.1.0-dev.1/SHA256SUMS'), checksums.join(''))
 
   // Ask TypeScript to resolve includes, inherited options and exclusions.
   const checked = new Set<string>()

@@ -2,6 +2,8 @@
 
 [维护者看板（需权限）](https://github.com/users/RunWorldZBL/projects/4/views/2) · [库主规格](https://github.com/RunWorldZBL/better-drag/issues/1) · [官网主规格](https://github.com/RunWorldZBL/better-drag-docs/issues/1) · [验收方法](../verification.md)
 
+**2026-12-29 · [npm 精简与浏览器分发 #95](https://github.com/RunWorldZBL/better-drag/issues/95)**　自 1.1.0-dev.1 起，[浏览器独立文件](../../browser/README.md)改由 GitHub 分发。核对[构建与压缩](../../tools/build.ts)、[安装隔离](../../tools/test-package.ts)、[体积预算](../../tools/size-budget.ts)和[官网 #88](https://github.com/RunWorldZBL/better-drag-docs/issues/88)。旧版 Q29 和 Q30 的验收记录原样保留。
+
 **2026-12-29 · [Vue 子路径 #93](https://github.com/RunWorldZBL/better-drag/issues/93)**　预览统一从 `better-drag/vue` 导入。核对[安装隔离](../../tools/test-package.ts)、[生命周期和起步项目](../../tools/test-vue.ts)及[官网 #86](https://github.com/RunWorldZBL/better-drag-docs/issues/86) 的指南、下载与版本归档。
 
 **2026-12-29 · 框架支持**　[接入矩阵和主包隔离 #89](https://github.com/RunWorldZBL/better-drag/issues/89) · [Vue 独立适配器 #87](https://github.com/RunWorldZBL/better-drag/issues/87) · [Web 起步项目 #88](https://github.com/RunWorldZBL/better-drag/issues/88)。[框架矩阵](../frameworks.md)区分专用绑定与直接调用 Web API 的项目。用 `./tools/dev check:all` 检查默认安装、可选 peer、消费端类型、浏览器行为和各入口 gzip 预算。

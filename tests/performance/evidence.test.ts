@@ -223,7 +223,7 @@ test('baseline and soak reports must match the current sources and comparison en
   }
 })
 
-test('the Vue preview preserves the measured dev.4 runtime and only adds an optional peer', async () => {
+test('the slim preview preserves the measured dev.4 runtime without the old CDN shortcuts', async () => {
   const { verifyPromotion, verifyPeers } = await import('../../tools/performance/evidence.ts')
   const { sources } = read('scale')
   type Manifest = Parameters<typeof verifyPromotion>[1]
@@ -231,10 +231,14 @@ test('the Vue preview preserves the measured dev.4 runtime and only adds an opti
     execFileSync('git', ['show', `${sources.after.revision}:publish.json`], { encoding: 'utf8' }),
   )
   const current: Manifest = JSON.parse(readFileSync('publish.json', 'utf8'))
+  assert.equal(current.version, '1.1.0-dev.1')
   verifyPromotion(sources.after, original, current)
   for (const change of [
     { name: 'other' },
     { version: '1.0.1' },
+    { version: '1.1.0-dev.0' },
+    { unpkg: original.unpkg },
+    { jsdelivr: original.jsdelivr },
     { homepage: 'https://example.org/' },
     { description: 'unverified' },
     { keywords: ['unverified'] },
