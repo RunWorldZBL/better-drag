@@ -2,6 +2,8 @@
 
 [维护者看板（需权限）](https://github.com/users/RunWorldZBL/projects/4/views/2) · [库主规格](https://github.com/RunWorldZBL/better-drag/issues/1) · [官网主规格](https://github.com/RunWorldZBL/better-drag-docs/issues/1) · [验收方法](../verification.md)
 
+**2026-12-29 · 框架支持**　[接入矩阵和主包隔离 #89](https://github.com/RunWorldZBL/better-drag/issues/89) · [Vue 独立适配器 #87](https://github.com/RunWorldZBL/better-drag/issues/87) · [Web 起步项目 #88](https://github.com/RunWorldZBL/better-drag/issues/88)。[框架矩阵](../frameworks.md)区分专用绑定与直接调用 Web API 的项目。用 `./tools/dev check:all` 检查默认安装、可选 peer、消费端类型、浏览器行为和各入口 gzip 预算。
+
 **2026-12-28 · 库仓默认显示简体中文**　[工单 #85](https://github.com/RunWorldZBL/better-drag/issues/85) · [仓库检查](../../tests/repository.test.ts) · [安装包检查](../../tools/test-package.ts)。GitHub 首页无法按浏览器语言选择 README，默认展示[简体中文](../../README.md)，顶部可切换到[英文](../../README.en.md)。[原中文地址](../../README.zh-CN.md)保留导航。官网仍按 Q39 选择语言。
 
 **2026-12-28 · [Git 提交规范](../agents/git-commits.md)**　[工单 #83](https://github.com/RunWorldZBL/better-drag/issues/83) · [回归测试](../../tests/commit-title.test.ts)。本地提交、PR 与合并标题使用同一规则，保留原始历史和已核对的锁文件。

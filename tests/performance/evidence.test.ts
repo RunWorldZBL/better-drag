@@ -236,6 +236,8 @@ test('only the verified dev.4 build can supply measurements for 1.0.0', async ()
     { name: 'other' },
     { version: '1.0.1' },
     { homepage: 'https://example.org/' },
+    { description: 'unverified' },
+    { keywords: ['unverified'] },
     { main: './different.js' },
     { dependencies: {} },
     { license: 'ISC' },

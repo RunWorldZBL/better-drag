@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright-core'
@@ -47,6 +47,9 @@ try {
     license: string
     unpkg: string
     jsdelivr: string
+    description: string
+    peerDependencies: Record<string, string>
+    peerDependenciesMeta: Record<string, { optional?: boolean }>
     dependencies?: Record<string, string>
     sideEffects: boolean
     exports: Record<string, unknown>
@@ -59,6 +62,15 @@ try {
   }
   assert.deepEqual(Object.keys(pkg.dependencies ?? {}), [])
   assert.equal(pkg.sideEffects, false)
+  assert.match(pkg.description, /framework.agnostic/i)
+  assert.deepEqual(Object.keys(pkg.peerDependencies).sort(), ['react', 'react-native'])
+  for (const peer of Object.keys(pkg.peerDependencies)) {
+    assert.equal(pkg.peerDependenciesMeta[peer]?.optional, true, peer)
+  }
+  for (const entry of ['vue', 'angular', 'svelte', 'solid']) {
+    assert.ok(!existsSync(join(dir, entry)))
+    assert.ok(!Object.hasOwn(pkg.exports, `./${entry}`), `Keep ${entry} outside the main tarball`)
+  }
   const consumer = `import { drag, createDragSession, type WebDragOptions } from 'better-drag'
 import { createGestures } from 'better-drag/gestures/model'
 import { transfer } from 'better-drag/dnd/model'
